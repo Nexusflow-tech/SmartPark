@@ -128,6 +128,13 @@ Gereken: JDK 21 veya üstü (geliştirme makinesinde Temurin 25 kullanıldı; ko
 GitHub'dan yeni bir klasöre indirip bu adımlarla çalıştırma denendi: [docs/evidence/clean-install.md](docs/evidence/clean-install.md).
 Tek harici kütüphane SQLite sürücüsüdür ve `lib/` klasöründe depoyla birlikte gelir (indirme gerekmez).
 
+### En kolay yol: çift tıklama (Windows)
+- **`SmartPark.bat`** → görevli ekranı açılır; kayıtlar bu klasördeki `smartpark.db` dosyasında saklanır.
+- **`SmartPark-Sunum.bat`** → sunum modu (`--demo`): saat 15.12.2026 09:00, +15 dk / +1 saat düğmeleri, kayıt kalıcı değil.
+
+İlk açılışta `out/` klasörü yoksa program önce `build.ps1` ile derlenir ve testler çalışır (bir kez, yaklaşık
+yarım dakika). Kod değiştirildiyse önce `build.ps1`'i yeniden çalıştırın; kısayol eski derlemeyi açar.
+
 ### Eclipse'te
 1. **File → Import… → General → Existing Projects into Workspace → Next**.
 2. *Select root directory*: bu `SmartPark` klasörü → **Finish**.
