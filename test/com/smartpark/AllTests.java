@@ -13,6 +13,7 @@ public final class AllTests {
         FloorStatusTests.run();
         com.smartpark.presentation.swing.SwingDeskTests.run();
         SqlitePersistenceTests.run();
+        com.smartpark.infrastructure.SqliteQueryPlanTests.run();
         SetupBuilderTests.run();
         TempDatabases.deleteAll();
         System.out.println();

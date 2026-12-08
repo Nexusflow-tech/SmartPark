@@ -52,7 +52,15 @@ public final class SqliteParkingSessionRepository implements ParkingSessionRepos
             );
             CREATE UNIQUE INDEX IF NOT EXISTS ux_active_plate ON parking_session(plate)   WHERE exit_time IS NULL;
             CREATE UNIQUE INDEX IF NOT EXISTS ux_active_slot  ON parking_session(slot_id) WHERE exit_time IS NULL;
+            CREATE INDEX IF NOT EXISTS ix_active_sessions ON parking_session(exit_time) WHERE exit_time IS NULL;
             """;
+    // ix_active_sessions (M10): findAllActive her tıklamada birkaç kez çalışır. Bu indeks olmadan tüm tablo
+    // taranıyordu ve yanıt süresi geçmiş kayıt sayısıyla doğrusal büyüyordu (docs/quality/M10-response-time.md).
+
+    /** findAllActive sorgusu; testler sorgu planını bununla kontrol eder. */
+    static final String FIND_ALL_ACTIVE_SQL =
+            "SELECT id, plate, vehicle_size, slot_id, entry_time, exit_time, fee"
+                    + " FROM parking_session WHERE exit_time IS NULL ORDER BY rowid";
 
     /** Zamanlar sabit biçimde, saniyeli ISO metin olarak saklanır; böylece metin sıralaması zaman sırasıdır. */
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
@@ -99,7 +107,7 @@ public final class SqliteParkingSessionRepository implements ParkingSessionRepos
 
     @Override
     public List<ParkingSession> findAllActive() {
-        return query("SELECT " + COLUMNS + " FROM parking_session WHERE exit_time IS NULL ORDER BY rowid");
+        return query(FIND_ALL_ACTIVE_SQL);
     }
 
     @Override

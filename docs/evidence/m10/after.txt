@@ -1,0 +1,31 @@
+=== M10 yanıt süresi ölçümü: SONRA: 36.500 gecmis, TEMP klasoru ===
+Veritabanı: C:\Users\fener\AppData\Local\Temp\claude\s\824200823782\scratchpad\m10-after-36500.db  (geçmiş: 36500 kapanmış oturum, hazırlama 374 ms)
+JDK: 25.0.4.1  OS: Windows 11  çekirdek: 12
+Isınma: 20 işlem (hariç). Ölçülen: 200 giriş, 200 çıkış. Başarısız işlem: 0
+Giriş  n=200  p50=9.73 ms  p95=11.30 ms  max=17.73 ms
+Çıkış  n=200  p50=9.28 ms  p95=10.49 ms  max=38.95 ms
+Ham veriler: docs\evidence\m10\after-36500-temp.csv
+
+=== M10 yanıt süresi ölçümü: SONRA: bos veritabani, TEMP klasoru ===
+Veritabanı: C:\Users\fener\AppData\Local\Temp\claude\s\824200823782\scratchpad\m10-after-0.db  (geçmiş: 0 kapanmış oturum, hazırlama 140 ms)
+JDK: 25.0.4.1  OS: Windows 11  çekirdek: 12
+Isınma: 20 işlem (hariç). Ölçülen: 200 giriş, 200 çıkış. Başarısız işlem: 0
+Giriş  n=200  p50=9.58 ms  p95=11.00 ms  max=20.73 ms
+Çıkış  n=200  p50=9.14 ms  p95=10.24 ms  max=31.28 ms
+Ham veriler: docs\evidence\m10\after-0-temp.csv
+
+=== M10 yanıt süresi ölçümü: SONRA: 36.500 gecmis, OneDrive proje klasoru ===
+Veritabanı: C:\Users\fener\OneDrive\Desktop\Mlops\SmartPark\docs\evidence\m10\onedrive-bench.db  (geçmiş: 36500 kapanmış oturum, hazırlama 373 ms)
+JDK: 25.0.4.1  OS: Windows 11  çekirdek: 12
+Isınma: 20 işlem (hariç). Ölçülen: 200 giriş, 200 çıkış. Başarısız işlem: 0
+Giriş  n=200  p50=9.55 ms  p95=11.12 ms  max=60.43 ms
+Çıkış  n=200  p50=9.10 ms  p95=9.96 ms  max=10.82 ms
+Ham veriler: docs\evidence\m10\after-36500-onedrive.csv
+
+=== M10 yanıt süresi ölçümü: SONRA (ek gozlem): 365.000 gecmis, TEMP klasoru ===
+Veritabanı: C:\Users\fener\AppData\Local\Temp\claude\s\824200823782\scratchpad\m10-after-365000.db  (geçmiş: 365000 kapanmış oturum, hazırlama 2240 ms)
+JDK: 25.0.4.1  OS: Windows 11  çekirdek: 12
+Isınma: 20 işlem (hariç). Ölçülen: 200 giriş, 200 çıkış. Başarısız işlem: 0
+Giriş  n=200  p50=9.81 ms  p95=11.17 ms  max=14.77 ms
+Çıkış  n=200  p50=9.20 ms  p95=10.49 ms  max=17.36 ms
+Ham veriler: docs\evidence\m10\after-365000-temp.csv

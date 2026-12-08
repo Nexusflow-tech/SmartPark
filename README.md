@@ -3,7 +3,7 @@
 Software Design and Architecture dönem projesi · Son teslim: **18 Aralık 2026**
 
 > **Durum (8 Aralık 2026):** Konsol çekirdeği, iki tahsis stratejisi, Swing görevli ekranı ve SQLite kalıcı
-> kaydı çalışıyor; 62/62 kontrol geçiyor. Kalan: M10 ölçümü, ADR, mimari belge ve diyagram (bkz. [Takvim](#6-takvim)).
+> kaydı çalışıyor; 63/63 kontrol geçiyor. M10 ölçüldü. Kalan: ADR, mimari belge ve diyagram (bkz. [Takvim](#6-takvim)).
 
 ![Swing görevli ekranı](docs/images/swing-desk.png)
 
@@ -105,6 +105,7 @@ SmartPark/
 │  ├─ refactor/               SOLID önce/sonra kaydı ve diff
 │  ├─ design/patterns.md      Kalıplar (Strategy, Facade, Builder) ve reddedilen alternatifler
 │  ├─ design/persistence.md   SQLite şeması, tutarlılık kuralları, kaydın korunduğu koşullar
+│  ├─ quality/                M10 yanıt süresi senaryosu, hedef, önce/sonra ölçümleri
 │  ├─ images/                 Ekran görüntüleri
 │  └─ evidence/               Derleme/test/demo çıktılarının ham kayıtları
 ├─ build.ps1                  Komut satırından derle + test + demo
@@ -161,7 +162,7 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
 
 ## 4. Demo sırası (sunum için)
 
-1. `AllTests` → **62 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
+1. `AllTests` → **63 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
 2. **Swing, `--demo`** (saat 15.12.2026 09:00):
    `34ABC123` Standart → *Kat 1 / Yer 02*, kutucuk kırmızıya döner, doluluk 1/8 →
    aynı plakayı tekrar gir → kırmızı hata mesajı →
@@ -191,7 +192,7 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
 | M7 Dağıtım kararı | Planlandı | Tek uygulama; ADR ile birlikte |
 | M8 Resilience | Uygulanmadı (gerekçeli) | Servisler arası/harici ağ çağrısı yok |
 | M9 ADR | Planlandı | Modüler/katmanlı monolit kararı |
-| M10 Ölçülebilir senaryo | Planlandı | Hedef, ölçümden önce yazılacak |
+| M10 Ölçülebilir senaryo | **Tamam** | [docs/quality/M10-response-time.md](docs/quality/M10-response-time.md): hedef (p95 ≤ 100 ms) ölçümden önce commit'lendi; önce 19,4 ms, indeks refactor'ı sonrası 11,3 ms; geçmişe bağlı büyüme giderildi |
 
 ---
 
@@ -204,7 +205,7 @@ Proje 8 Aralık'ta başladığı için takvim sıkıştırıldı.
 | 8 Ara | Konsol çekirdeği + iki strateji + SOLID kaydı | ✅ |
 | 9–11 Ara | Swing: giriş–çıkış formu, kat görünümü, doluluk, ücret | ✅ (8 Ara'da bitti) |
 | 12–14 Ara | SQLite kalıcı kayıt + yeniden açılış doğrulaması | ✅ (8 Ara'da bitti) |
-| 12–14 Ara | M10 ölçülebilir kalite senaryosu (hedef ölçümden önce yazılacak) | ⏳ |
+| 12–14 Ara | M10 ölçülebilir kalite senaryosu | ✅ (8 Ara'da bitti) |
 | 15 Ara | **Özellik dondurma** | |
 | 16–17 Ara | ADR, mimari belge, C4/bileşen diyagramı, temiz kurulum testi, prova | |
 | 18 Ara | **Teslim** | |

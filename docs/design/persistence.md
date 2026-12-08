@@ -22,6 +22,7 @@ CREATE TABLE parking_session (
 );
 CREATE UNIQUE INDEX ux_active_plate ON parking_session(plate)   WHERE exit_time IS NULL;
 CREATE UNIQUE INDEX ux_active_slot  ON parking_session(slot_id) WHERE exit_time IS NULL;
+CREATE INDEX ix_active_sessions ON parking_session(exit_time) WHERE exit_time IS NULL; -- M10 sonrası, hız için
 ```
 
 ## 2. Park yeri ile oturum nasıl çelişmez
@@ -69,6 +70,7 @@ Eclipse'ten çalıştırıldığında çalışma klasörü proje kökü olduğu 
   veritabanı indeksi ikinci yazmayı reddeder ("Kayıt yapılamadı"). Ancak bir pencerenin kat görünümü,
   diğer pencerenin işlemlerini kendi bir sonraki işlemine kadar göstermez. Tek görevli/tek bilgisayar
   kapsamında kabul edildi; denenmedi.
-- Her işlem için kısa ömürlü bir bağlantı açılır (basitlik için). Etkisi M10 ölçümünde değerlendirilecek.
+- Her işlem için kısa ömürlü bir bağlantı açılır (basitlik için). M10 ölçümünde bir tıklama ~10 ms sürdü
+  (hedef 100 ms); bu nedenle değiştirilmedi. Bkz. [M10](../quality/M10-response-time.md).
 - JDK 24+ sürücünün yerel kütüphane yüklemesi için uyarı yazar; `--enable-native-access=ALL-UNNAMED`
   JVM argümanı uyarıyı kaldırır (işlevi etkilemez).

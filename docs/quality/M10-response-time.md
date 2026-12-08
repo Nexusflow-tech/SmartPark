@@ -67,6 +67,79 @@ istatistiksel genelleme yapılmaz.
 **Ortam:** AMD Ryzen 5 7600 (6 çekirdek), 31,4 GB RAM, NVMe SSD (Crucial P2), Windows 11 Pro,
 Temurin JDK 25.0.4, sqlite-jdbc 3.54.1.0.
 
-## 5. Sonuçlar
+## 5. Sonuçlar (8 Aralık 2026, ölçümden sonra eklendi)
 
-*(Ölçümden sonra doldurulacak.)*
+Ham çıktılar: [before.txt](../evidence/m10/before.txt), [after.txt](../evidence/m10/after.txt); her çalıştırmanın
+işlem işlem süreleri `docs/evidence/m10/*.csv` dosyalarında. Her koşul **bir kez** çalıştırıldı.
+
+### 5.1 İlk ölçüm — hedef koşulu (commit `28c0f15`'teki kod + aynı ölçüm aracı)
+
+| Koşul | Giriş p50 / p95 / max (ms) | Çıkış p50 / p95 / max (ms) | Başarısız |
+|---|---|---|---|
+| **36.500 geçmiş, TEMP** (hedef koşulu) | 16,53 / **19,43** / 41,26 | 14,17 / **16,08** / 17,85 | 0 |
+| Boş veritabanı, TEMP (karşılaştırma) | 9,51 / 10,88 / 22,22 | 9,10 / 10,03 / 11,05 | 0 |
+| 36.500 geçmiş, OneDrive proje klasörü | 16,24 / 19,07 / 28,41 | 13,68 / 15,99 / 19,78 | 0 |
+
+**Hedef karşılandı:** p95 ≤ 100 ms ✔, en kötü ≤ 300 ms ✔, başarısız 0 ✔.
+OneDrive klasöründe olmak bu ölçümde fark yaratmadı.
+
+### 5.2 Gözlenen sorun
+
+Hedef karşılansa da boş veritabanından 36.500 kayda geçince giriş medyanı **%74 arttı** (9,51 → 16,53 ms).
+Süre geçmişe bağlıysa, sistem kullanıldıkça yavaşlar. İnceleme:
+
+- `EXPLAIN QUERY PLAN` çıktısı: aktif oturumları getiren sorgu
+  (`WHERE exit_time IS NULL`) için **`SCAN parking_session`** — yani her seferinde tüm tablo okunuyor.
+  Mevcut iki kısmi benzersiz indeks bu sorguda kullanılmıyordu.
+- Bu sorgu bir giriş tıklamasında **3 kez** çalışır (dolu yerlerin bulunması + ekran yenilemesinde doluluk ve
+  kat görünümü).
+- Eğilimi görmek için **hedef dışı bir ek gözlem** yapıldı (10 yıllık geçmiş, 365.000 kayıt):
+  giriş p50 / p95 / max = 75,57 / **81,08** / 92,94 ms; çıkış 53,25 / 57,72 / 68,12 ms.
+  Süre geçmişle yaklaşık doğrusal büyüyor ve 100 ms hedefine yaklaşıyor.
+
+### 5.3 Refactor
+
+Tek, hedefli değişiklik (`SqliteParkingSessionRepository`):
+
+```sql
+CREATE INDEX IF NOT EXISTS ix_active_sessions ON parking_session(exit_time) WHERE exit_time IS NULL;
+```
+
+Yalnızca aktif oturumları (en fazla yer sayısı kadar satır) içeren bir kısmi indeks. Sorgu planı
+`SEARCH parking_session USING INDEX ix_active_sessions` oldu. `IF NOT EXISTS` sayesinde eski
+`smartpark.db` dosyaları da ilk açılışta indeksi alır. Planın geri bozulmasını `SqliteQueryPlanTests` yakalar.
+Başka hiçbir kod, ayar veya ölçüm parametresi değiştirilmedi.
+
+### 5.4 Aynı koşullarda yeniden ölçüm
+
+| Koşul | Giriş p50 / p95 / max (ms) | Çıkış p50 / p95 / max (ms) | Başarısız |
+|---|---|---|---|
+| **36.500 geçmiş, TEMP** (hedef koşulu) | 9,73 / **11,30** / 17,73 | 9,28 / **10,49** / 38,95 | 0 |
+| Boş veritabanı, TEMP | 9,58 / 11,00 / 20,73 | 9,14 / 10,24 / 31,28 | 0 |
+| 36.500 geçmiş, OneDrive proje klasörü | 9,55 / 11,12 / 60,43 | 9,10 / 9,96 / 10,82 | 0 |
+| 365.000 geçmiş, TEMP (ek gözlem) | 9,81 / 11,17 / 14,77 | 9,20 / 10,49 / 17,36 | 0 |
+
+### 5.5 Değerlendirme
+
+| | Önce | Sonra |
+|---|---|---|
+| Hedef koşulunda giriş p95 | 19,43 ms | 11,30 ms (−%42) |
+| Hedef koşulunda çıkış p95 | 16,08 ms | 10,49 ms (−%35) |
+| 365.000 kayıtta giriş p95 | 81,08 ms | 11,17 ms (−%86) |
+| Geçmiş büyüklüğünün etkisi (giriş p50, 0 → 365.000) | 9,51 → 75,57 ms | 9,58 → 9,81 ms |
+
+- Hedef hem önce hem sonra karşılandı; refactor bir hedef ihlalini değil, **ölçümle görülen büyüme eğilimini**
+  giderdi. Yanıt süresi artık geçmiş kayıt sayısından bağımsız.
+- Kalan ~9–10 ms'lik taban süre büyük olasılıkla her sorguda yeni bağlantı açılmasından ve her yazmanın
+  diske commit edilmesinden geliyor. Bu **ölçülerek ayrıştırılmadı**; hedefin çok altında olduğu için
+  bağlantı havuzu gibi bir değişiklik yapılmadı.
+- Tek seferlik "en kötü" değerlerde dalgalanma var (ör. sonra/OneDrive girişte 60,43 ms); bunlar
+  tekrarlı ölçümle incelenmedi. Hepsi 300 ms sınırının altında.
+
+### 5.6 Sınırlamalar
+
+- Headless ölçüm: ekranın boyanması dahil değil; gerçek pencerede birkaç ms ek süre beklenir.
+- Tek makine, her koşul tek çalıştırma; sonuçlar genelleştirilemez.
+- Geçmiş veriler sentetik (düzenli aralıklarla, tüm yerlere dağıtılmış).
+- Hata yolundaki `findLatestByPlate` sorgusu da tablo taraması yapıyor (plan: `SCAN` + geçici sıralama);
+  yalnızca "aktif kaydı olmayan plaka" hata mesajında çalışır, bu senaryoda ölçülmedi ve değiştirilmedi.

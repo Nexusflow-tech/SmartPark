@@ -1,0 +1,30 @@
+=== M10 yanıt süresi ölçümü: ONCE: 36.500 gecmis, TEMP klasoru ===
+Veritabanı: C:\Users\fener\AppData\Local\Temp\claude\s\824200823782\scratchpad\m10-before-36500.db  (geçmiş: 36500 kapanmış oturum, hazırlama 378 ms)
+JDK: 25.0.4.1  OS: Windows 11  çekirdek: 12
+Isınma: 20 işlem (hariç). Ölçülen: 200 giriş, 200 çıkış. Başarısız işlem: 0
+Giriş  n=200  p50=16.53 ms  p95=19.43 ms  max=41.26 ms
+Çıkış  n=200  p50=14.17 ms  p95=16.08 ms  max=17.85 ms
+Ham veriler: docs\evidence\m10\before-36500-temp.csv
+
+=== M10 yanıt süresi ölçümü: ONCE: bos veritabani, TEMP klasoru ===
+Veritabanı: C:\Users\fener\AppData\Local\Temp\claude\s\824200823782\scratchpad\m10-before-0.db  (geçmiş: 0 kapanmış oturum, hazırlama 135 ms)
+JDK: 25.0.4.1  OS: Windows 11  çekirdek: 12
+Isınma: 20 işlem (hariç). Ölçülen: 200 giriş, 200 çıkış. Başarısız işlem: 0
+Giriş  n=200  p50=9.51 ms  p95=10.88 ms  max=22.22 ms
+Çıkış  n=200  p50=9.10 ms  p95=10.03 ms  max=11.05 ms
+Ham veriler: docs\evidence\m10\before-0-temp.csv
+
+=== M10 yanıt süresi ölçümü: ONCE: 36.500 gecmis, OneDrive proje klasoru ===
+Veritabanı: C:\Users\fener\OneDrive\Desktop\Mlops\SmartPark\docs\evidence\m10\onedrive-bench.db  (geçmiş: 36500 kapanmış oturum, hazırlama 354 ms)
+JDK: 25.0.4.1  OS: Windows 11  çekirdek: 12
+Isınma: 20 işlem (hariç). Ölçülen: 200 giriş, 200 çıkış. Başarısız işlem: 0
+Giriş  n=200  p50=16.24 ms  p95=19.07 ms  max=28.41 ms
+Çıkış  n=200  p50=13.68 ms  p95=15.99 ms  max=19.78 ms
+Ham veriler: docs\evidence\m10\before-36500-onedrive.csv
+=== M10 yanıt süresi ölçümü: ONCE (ek gozlem): 365.000 gecmis, TEMP klasoru ===
+Veritabanı: C:\Users\fener\AppData\Local\Temp\claude\s\824200823782\scratchpad\m10-before-365000.db  (geçmiş: 365000 kapanmış oturum, hazırlama 1468 ms)
+JDK: 25.0.4.1  OS: Windows 11  çekirdek: 12
+Isınma: 20 işlem (hariç). Ölçülen: 200 giriş, 200 çıkış. Başarısız işlem: 0
+Giriş  n=200  p50=75.57 ms  p95=81.08 ms  max=92.94 ms
+Çıkış  n=200  p50=53.25 ms  p95=57.72 ms  max=68.12 ms
+Ham veriler: docs\evidence\m10\before-365000-temp.csv
