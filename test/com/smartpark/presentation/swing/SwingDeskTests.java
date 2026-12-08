@@ -1,0 +1,123 @@
+package com.smartpark.presentation.swing;
+
+import com.smartpark.application.ParkingService;
+import com.smartpark.domain.HourlyTariff;
+import com.smartpark.domain.VehicleSize;
+import com.smartpark.domain.allocation.SmallestFitStrategy;
+import com.smartpark.infrastructure.DemoLayouts;
+import com.smartpark.infrastructure.InMemoryParkingSessionRepository;
+import com.smartpark.infrastructure.ManualClock;
+
+import java.awt.event.MouseEvent;
+import java.time.Duration;
+
+import static com.smartpark.Check.equal;
+import static com.smartpark.Check.isTrue;
+import static com.smartpark.Check.test;
+
+/**
+ * Swing ekranının uçtan uca kontrolü. Pencere açılmaz (headless): bileşenler oluşturulur,
+ * alanlar doldurulur ve düğmelere programla basılır. Böylece ekran ile servis arasındaki
+ * bağlantı otomatik olarak doğrulanır.
+ */
+public final class SwingDeskTests {
+
+    private static ManualClock clock;
+
+    static ParkingDeskPanel newPanel() {
+        clock = ManualClock.at("2026-12-15T09:00:00");
+        ParkingService service = new ParkingService(DemoLayouts.standardLot(), new InMemoryParkingSessionRepository(),
+                HourlyTariff.sample(), clock, new SmallestFitStrategy());
+        return new ParkingDeskPanel(service);
+    }
+
+    static ManualClock clockForSnapshot() {
+        return clock;
+    }
+
+    private static String text(javax.swing.JLabel label) {
+        return label.getText().replaceAll("<[^>]+>", "");
+    }
+
+    public static void run() {
+        System.out.println("SwingDeskTests (headless)");
+
+        test("ekran açılışta boş otoparkı gösterir", () -> {
+            ParkingDeskPanel p = newPanel();
+            isTrue(text(p.occupancy).contains("Toplam 0/8"), p.occupancy.getText());
+            isTrue(p.floorMap.tileFor("1-01") != null, "kutucuk var");
+        });
+
+        test("giriş formu: yer gösterilir, doluluk ve kat görünümü güncellenir", () -> {
+            ParkingDeskPanel p = newPanel();
+            p.entryPlate.setText("34 abc 123");
+            p.entrySize.setSelectedItem(VehicleSize.STANDARD);
+            p.entryButton.doClick();
+            isTrue(text(p.message).contains("34ABC123") && text(p.message).contains("Kat 1 / Yer 02"), text(p.message));
+            equal(ParkingDeskPanel.OK_COLOR, p.message.getForeground(), "başarı rengi");
+            isTrue(text(p.occupancy).contains("Kat 1 1/4") && text(p.occupancy).contains("Toplam 1/8"), p.occupancy.getText());
+            equal(FloorMapPanel.OCCUPIED, p.floorMap.tileFor("1-02").getBackground(), "1-02 dolu renk");
+            equal("", p.entryPlate.getText(), "alan temizlendi");
+            equal(1, p.log.size(), "işlem geçmişi");
+        });
+
+        test("tekrar giriş: hata kırmızı gösterilir, doluluk değişmez", () -> {
+            ParkingDeskPanel p = newPanel();
+            p.entryPlate.setText("34ABC123");
+            p.entryButton.doClick();
+            p.entryPlate.setText("34ABC123");
+            p.entryButton.doClick();
+            isTrue(text(p.message).contains("zaten otoparkta"), text(p.message));
+            equal(ParkingDeskPanel.ERROR_COLOR, p.message.getForeground(), "hata rengi");
+            isTrue(text(p.occupancy).contains("Toplam 1/8"), p.occupancy.getText());
+            equal("34ABC123", p.entryPlate.getText(), "hatalı girdi düzeltmek için kalır");
+        });
+
+        test("uygun yer yoksa sebep ekranda görünür", () -> {
+            ParkingDeskPanel p = newPanel();
+            for (String plate : new String[]{"06LL01", "06LL02", "06LL03"}) {
+                p.entryPlate.setText(plate);
+                p.entrySize.setSelectedItem(VehicleSize.LARGE);
+                p.entryButton.doClick();
+            }
+            isTrue(text(p.message).contains("Boş yerler:") && text(p.message).contains("yalnızca Büyük"), text(p.message));
+        });
+
+        test("çıkış formu: 61 dk sonra 2 saat ve 50.00 TL gösterilir, yer boşalır", () -> {
+            ParkingDeskPanel p = newPanel();
+            p.entryPlate.setText("34ABC123");
+            p.entryButton.doClick();
+            clock.advance(Duration.ofMinutes(61));
+            p.exitPlate.setText("34abc123");
+            p.exitButton.doClick();
+            String m = text(p.message);
+            isTrue(m.contains("2 saat") && m.contains("50.00 TL"), m);
+            isTrue(text(p.occupancy).contains("Toplam 0/8"), p.occupancy.getText());
+            equal(FloorMapPanel.FREE, p.floorMap.tileFor("1-02").getBackground(), "1-02 boş renk");
+        });
+
+        test("bilinmeyen plaka çıkışı açıklayıcı hata verir", () -> {
+            ParkingDeskPanel p = newPanel();
+            p.exitPlate.setText("99ZZZ99");
+            p.exitButton.doClick();
+            isTrue(text(p.message).contains("bulunamadı"), text(p.message));
+            equal(ParkingDeskPanel.ERROR_COLOR, p.message.getForeground(), "hata rengi");
+        });
+
+        test("dolu yere tıklamak plakayı çıkış alanına yazar", () -> {
+            ParkingDeskPanel p = newPanel();
+            p.entryPlate.setText("34ABC123");
+            p.entryButton.doClick();
+            javax.swing.JPanel tile = p.floorMap.tileFor("1-02");
+            tile.dispatchEvent(new MouseEvent(tile, MouseEvent.MOUSE_CLICKED, 0, 0, 5, 5, 1, false));
+            equal("34ABC123", p.exitPlate.getText(), "çıkış alanı");
+        });
+
+        test("HTML/özel karakterli geçersiz girdi güvenle gösterilir", () -> {
+            ParkingDeskPanel p = newPanel();
+            p.entryPlate.setText("<b>x</b>");
+            p.entryButton.doClick();
+            isTrue(p.message.getText().contains("&lt;b&gt;"), p.message.getText());
+        });
+    }
+}

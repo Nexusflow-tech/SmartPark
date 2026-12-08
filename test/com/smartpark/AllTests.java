@@ -4,9 +4,12 @@ package com.smartpark;
 public final class AllTests {
 
     public static void main(String[] args) {
+        System.setProperty("java.awt.headless", "true"); // Swing testleri pencere açmadan çalışır
         HourlyTariffTests.run();
         ParkingServiceBehaviorTests.run();
         AllocationStrategyTests.run();
+        FloorStatusTests.run();
+        com.smartpark.presentation.swing.SwingDeskTests.run();
         System.out.println();
         System.out.println("Sonuç: " + Check.passed() + " başarılı, " + Check.failed() + " başarısız");
         if (Check.failed() > 0) {

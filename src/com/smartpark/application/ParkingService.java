@@ -19,6 +19,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -93,13 +94,31 @@ public class ParkingService {
 
     /** Kat bazında ve toplam doluluk. */
     public synchronized OccupancyReport occupancy() {
-        Set<String> occupied = occupiedSlotIds();
         List<OccupancyReport.FloorOccupancy> floors = new ArrayList<>();
-        for (ParkingFloor floor : lot.floors()) {
-            int used = (int) floor.slots().stream().filter(s -> occupied.contains(s.id())).count();
-            floors.add(new OccupancyReport.FloorOccupancy(floor.number(), used, floor.slots().size()));
+        for (FloorStatus floor : floorStatus()) { // tek kaynak: kat görünümü
+            floors.add(new OccupancyReport.FloorOccupancy(floor.floorNumber(), floor.occupied(), floor.capacity()));
         }
         return new OccupancyReport(floors);
+    }
+
+    /**
+     * Kat görünümü: her yer, sabit liste sırasıyla ve (doluysa) içindeki aracın oturumuyla.
+     * Ekranın yerleşimi ile oturumları kendisinin eşleştirmesine gerek kalmaz.
+     */
+    public synchronized List<FloorStatus> floorStatus() {
+        Map<String, ParkingSession> activeBySlot = new HashMap<>();
+        for (ParkingSession s : sessions.findAllActive()) {
+            activeBySlot.put(s.slot().id(), s);
+        }
+        List<FloorStatus> result = new ArrayList<>();
+        for (ParkingFloor floor : lot.floors()) {
+            List<FloorStatus.SlotStatus> slots = new ArrayList<>();
+            for (ParkingSlot slot : floor.slots()) {
+                slots.add(new FloorStatus.SlotStatus(slot, activeBySlot.get(slot.id())));
+            }
+            result.add(new FloorStatus(floor.number(), slots));
+        }
+        return result;
     }
 
     public synchronized List<ParkingSession> activeSessions() {

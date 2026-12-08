@@ -2,8 +2,10 @@
 
 Software Design and Architecture dönem projesi · Son teslim: **18 Aralık 2026**
 
-> **Durum (8 Aralık 2026):** Konsol çekirdeği ve iki tahsis stratejisi çalışıyor, 29/29 kontrol geçiyor.
-> Swing ekranı ve SQLite kalıcı kaydı henüz yok (bkz. [Takvim](#takvim)).
+> **Durum (8 Aralık 2026):** Konsol çekirdeği, iki tahsis stratejisi ve Swing görevli ekranı çalışıyor;
+> 39/39 kontrol geçiyor. SQLite kalıcı kaydı henüz yok: uygulama kapanınca kayıtlar silinir (bkz. [Takvim](#6-takvim)).
+
+![Swing görevli ekranı](docs/images/swing-desk.png)
 
 ---
 
@@ -77,18 +79,23 @@ SmartPark/
 │  │  ├─ VehicleSize, Vehicle, ParkingSlot, ParkingFloor, ParkingLot
 │  │  ├─ ParkingSession, HourlyTariff, ParkingException
 │  │  └─ allocation/          SlotAllocationStrategy, FirstFitStrategy, SmallestFitStrategy
-│  ├─ application/            Kullanım senaryoları: ParkingService (giriş, çıkış, doluluk),
-│  │                          ParkingSessionRepository (depolama sınırı), sonuç tipleri
+│  ├─ application/            Kullanım senaryoları: ParkingService (giriş, çıkış, doluluk, kat görünümü;
+│  │                          arayüzler için Facade rolü), ParkingSessionRepository (depolama sınırı), sonuç tipleri
 │  ├─ infrastructure/         InMemoryParkingSessionRepository, ManualClock, DemoLayouts
-│  └─ presentation/console/   ConsoleApp (görevli menüsü), ScriptedDemo, StrategyComparisonDemo
-├─ test/com/smartpark/        AllTests + davranış, tarife ve strateji kontrolleri
+│  └─ presentation/
+│     ├─ console/             ConsoleApp (görevli menüsü), ScriptedDemo, StrategyComparisonDemo
+│     └─ swing/               SmartParkSwingApp, ParkingDeskPanel (formlar), FloorMapPanel, DemoClockBar
+├─ test/com/smartpark/        AllTests + davranış, tarife, strateji, kat görünümü ve Swing (headless) kontrolleri
 ├─ docs/
 │  ├─ refactor/               SOLID önce/sonra kaydı ve diff
+│  ├─ design/patterns.md      Kalıplar (Strategy, Facade) ve reddedilen alternatifler
+│  ├─ images/                 Ekran görüntüleri
 │  └─ evidence/               Derleme/test/demo çıktılarının ham kayıtları
 ├─ build.ps1                  Komut satırından derle + test + demo
 └─ .project, .classpath       Eclipse proje dosyaları
 ```
 
+Konsol ve Swing aynı `ParkingService` işlemlerini kullanır; iş kuralı arayüz koduna yazılmaz.
 Bağımlılık yönü tek yönlüdür: `presentation → application → domain`; `infrastructure`, `application`'daki
 arayüzü uygular. Bounded context: tek bir **Parking Operations** bağlamı (araç, park yeri, oturum,
 uygunluk, ücret). Paketler teknik katmanlardır, ayrı bounded context değildir.
@@ -109,6 +116,9 @@ Harici kütüphane yok.
    | Ne | Sınıf | Argüman |
    |---|---|---|
    | Testler | `test/com/smartpark/AllTests.java` | — |
+   | **Swing görevli ekranı** | `presentation/swing/SmartParkSwingApp.java` | — (sistem saati) |
+   | Swing, sunum modu | `SmartParkSwingApp.java` | `--demo` (saati +15 dk / +1 saat ileri alma düğmeleri) |
+   | Swing, First Fit ile | `SmartParkSwingApp.java` | `--first-fit` (`--demo` ile birlikte de verilebilir) |
    | Görevli konsolu (etkileşimli) | `presentation/console/ConsoleApp.java` | — |
    | Tekrarlanabilir demo + strateji karşılaştırması | `ConsoleApp.java` | `--demo` (*Run Configurations… → Arguments*) |
 5. Türkçe karakterler bozuk görünürse: *Run Configurations → Common → Encoding → UTF-8*.
@@ -117,19 +127,32 @@ Harici kütüphane yok.
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
-Derler, tüm kontrolleri çalıştırır (hata varsa durur) ve `--demo` senaryosunu oynatır.
+Derler, tüm kontrolleri çalıştırır (hata varsa durur) ve konsol `--demo` senaryosunu oynatır.
+Swing ekranını komut satırından açmak için (önce `build.ps1` çalışmış olmalı):
+```powershell
+java -cp out com.smartpark.presentation.swing.SmartParkSwingApp --demo
+```
+Ekran görüntüsünü yeniden üretmek için:
+```powershell
+java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-desk.png
+```
 
 ---
 
 ## 4. Demo sırası (sunum için)
 
-1. `AllTests` → **29 başarılı, 0 başarısız**.
-2. `ConsoleApp --demo`:
+1. `AllTests` → **39 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
+2. **Swing, `--demo`** (saat 15.12.2026 09:00):
+   `34ABC123` Standart → *Kat 1 / Yer 02*, kutucuk kırmızıya döner, doluluk 1/8 →
+   aynı plakayı tekrar gir → kırmızı hata mesajı →
+   iki Büyük araç gir, üçüncü Büyük araç → "uygun boş yer yok" ve boş yerlerin dökümü →
+   **+1 saat** → `34ABC123` kutucuğuna tıkla, Çıkış Yap → **25.00 TL** →
+   **+15 dk** → 09:00'da giren Büyük aracı 75 dk sonra çıkar → 2 saat, **50.00 TL** → doluluk ve kat görünümü güncellenir.
+3. `ConsoleApp --demo` (aynı kurallar, sabit çıktı):
    giriş ×3 → aynı aracın tekrar girişi reddedilir → büyük yerler doluyken büyük araç reddedilir
    (boş küçük/standart yerler ve kural gösterilir) → 60 dk'da çıkış **25,00 TL** → 61 dk'da çıkış **50,00 TL**
    → doluluk güncellenir → bekleyen büyük araç boşalan yere girer → çıkmış ve bilinmeyen araç için açıklayıcı hata.
-3. Strateji karşılaştırması: **First Fit 1/2, Smallest Fit 2/2**.
-4. `ConsoleApp` (etkileşimli): seyircinin söylediği bir plakayla giriş ve çıkış.
+4. Strateji karşılaştırması: **First Fit 1/2, Smallest Fit 2/2**.
 
 ---
 
@@ -139,7 +162,7 @@ Derler, tüm kontrolleri çalıştırır (hata varsa durur) ve `--demo` senaryos
 |---|---|---|
 | M1 Kalite nitelikleri | Bu README | §1 |
 | M2 SOLID + yapı | **Tamam** | [docs/refactor/SOLID-before-after.md](docs/refactor/SOLID-before-after.md) |
-| M3 Yaratımsal/yapısal kalıp (≥2) | Planlandı | Swing aşamasında Facade ihtiyacı değerlendirilecek; ikinci kalıp gerekçesiyle seçilecek |
+| M3 Yaratımsal/yapısal kalıp (≥2) | 1/2 | Facade (rol: `ParkingService`) — [docs/design/patterns.md](docs/design/patterns.md); ikinci kalıp yalnızca gerçek ihtiyaçla |
 | M4 Strategy | **Tamam** | `domain/allocation`, `AllocationStrategyTests` |
 | M5 Mimari stil | Kısmen | Katmanlı monolit kuruldu; gerekçe/alternatifler belgesi yazılacak |
 | M6 Bounded context | Kısmen | §2'de tanımlandı; mimari belgede genişletilecek |
@@ -157,7 +180,7 @@ Proje 8 Aralık'ta başladığı için takvim sıkıştırıldı.
 | Tarih | Hedef | Durum |
 |---|---|---|
 | 8 Ara | Konsol çekirdeği + iki strateji + SOLID kaydı | ✅ |
-| 9–11 Ara | Swing: giriş–çıkış formu, kat görünümü, doluluk, ücret | ⏳ |
+| 9–11 Ara | Swing: giriş–çıkış formu, kat görünümü, doluluk, ücret | ✅ (8 Ara'da bitti) |
 | 12–14 Ara | SQLite kalıcı kayıt + yeniden açılış doğrulaması; M10 ölçümü | ⏳ |
 | 15 Ara | **Özellik dondurma** | |
 | 16–17 Ara | ADR, mimari belge, C4/bileşen diyagramı, temiz kurulum testi, prova | |
