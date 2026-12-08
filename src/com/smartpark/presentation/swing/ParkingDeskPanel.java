@@ -4,6 +4,7 @@ import com.smartpark.application.EntryResult;
 import com.smartpark.application.ExitResult;
 import com.smartpark.application.OccupancyReport;
 import com.smartpark.application.ParkingService;
+import com.smartpark.application.StorageException;
 import com.smartpark.domain.ParkingException;
 import com.smartpark.domain.VehicleSize;
 
@@ -40,6 +41,7 @@ public final class ParkingDeskPanel extends JPanel {
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
 
     private final ParkingService service;
+    private final String storageDescription;
 
     final JTextField entryPlate = new JTextField(10);
     final JComboBox<VehicleSize> entrySize = new JComboBox<>(VehicleSize.values());
@@ -52,7 +54,12 @@ public final class ParkingDeskPanel extends JPanel {
     final FloorMapPanel floorMap;
 
     public ParkingDeskPanel(ParkingService service) {
+        this(service, "Bellek (uygulama kapanınca kayıtlar silinir)");
+    }
+
+    public ParkingDeskPanel(ParkingService service, String storageDescription) {
         this.service = service;
+        this.storageDescription = storageDescription;
         this.floorMap = new FloorMapPanel(plate -> {
             exitPlate.setText(plate);
             exitPlate.requestFocusInWindow();
@@ -84,8 +91,10 @@ public final class ParkingDeskPanel extends JPanel {
             entryPlate.setText("");
             refresh();
         } catch (ParkingException e) {
-            showError(e);
+            showError(e.getMessage());
             entryPlate.selectAll();
+        } catch (StorageException e) {
+            showError("Kayıt yapılamadı, işlem gerçekleşmedi. " + e.getMessage());
         }
         entryPlate.requestFocusInWindow();
     }
@@ -102,8 +111,10 @@ public final class ParkingDeskPanel extends JPanel {
             exitPlate.setText("");
             refresh();
         } catch (ParkingException e) {
-            showError(e);
+            showError(e.getMessage());
             exitPlate.selectAll();
+        } catch (StorageException e) {
+            showError("Kayıt yapılamadı, işlem gerçekleşmedi. " + e.getMessage());
         }
         exitPlate.requestFocusInWindow();
     }
@@ -124,16 +135,19 @@ public final class ParkingDeskPanel extends JPanel {
     // --- yerleşim ---
 
     private JPanel header() {
-        JPanel p = new JPanel(new BorderLayout());
+        JPanel p = new JPanel(new GridLayout(0, 1, 0, 2));
         JLabel title = new JLabel("SmartPark — Görevli Ekranı");
         title.setFont(title.getFont().deriveFont(Font.BOLD, 18f));
         JLabel info = new JLabel("Tahsis: " + service.allocationStrategy().name()
                 + "   ·   Tarife: başlayan her saat " + service.tariff().hourlyRate().toPlainString()
                 + " TL (en az 1 saat)");
+        JLabel storage = new JLabel("Kayıt: " + storageDescription);
+        storage.setFont(storage.getFont().deriveFont(Font.PLAIN, 11f));
         occupancy.setFont(occupancy.getFont().deriveFont(Font.BOLD, 14f));
-        p.add(title, BorderLayout.NORTH);
-        p.add(info, BorderLayout.CENTER);
-        p.add(occupancy, BorderLayout.SOUTH);
+        p.add(title);
+        p.add(info);
+        p.add(storage);
+        p.add(occupancy);
         return p;
     }
 
@@ -192,9 +206,9 @@ public final class ParkingDeskPanel extends JPanel {
         message.setText(html(text));
     }
 
-    private void showError(ParkingException e) {
+    private void showError(String text) {
         message.setForeground(ERROR_COLOR);
-        message.setText(html("Yapılamadı: " + e.getMessage()));
+        message.setText(html("Yapılamadı: " + text));
     }
 
     private void log(String line) {

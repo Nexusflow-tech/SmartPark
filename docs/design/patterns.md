@@ -6,7 +6,7 @@ Bu belge yalnızca kodda **gerçekten bulunan** kalıpları ve değerlendirilip 
 |---|---|---|---|---|
 | Strategy | Davranışsal | M4 | Uygulandı | `domain/allocation/*` |
 | Facade | Yapısal | M3 | Uygulandı (rol olarak `ParkingService`) | `application/ParkingService` |
-| İkinci M3 kalıbı | Yaratımsal/yapısal | M3 | Açık | Gerçek ihtiyaç doğarsa (aday: SQLite aşamasında uygulamayı kuran kod) |
+| Builder | Yaratımsal | M3 | Uygulandı (SQLite aşamasında) | `bootstrap/SmartParkSetup` |
 
 ---
 
@@ -48,8 +48,9 @@ kat görünümü ile doluluk satırı birbirini tutmazlık yapamaz (`FloorStatus
 
 Kanıt: `presentation/swing` ve `presentation/console` paketleri `ParkingLot`, `ParkingSessionRepository`,
 `SlotAllocationStrategy.choose` veya `HourlyTariff.feeFor` çağırmaz; yalnızca servisin işlemlerini ve sonuç
-kayıtlarını kullanır. Altyapı sınıflarını (`InMemoryParkingSessionRepository`, `DemoLayouts`, `ManualClock`)
-yalnızca servisi kuran `main`/demo kodu ve `--demo` modundaki saat çubuğu (`DemoClockBar`) kullanır.
+kayıtlarını kullanır. SQLite aşamasından sonra sunum katmanı servisi kendisi de kurmaz (kurulum
+`bootstrap/SmartParkSetup`'ta). Sunumda kalan altyapı bağımlılıkları yalnızca demolara aittir:
+`ManualClock` (demo saati: `ScriptedDemo`, `DemoClockBar`) ve `DemoLayouts` (strateji karşılaştırma demosu).
 (8 Aralık'ta `grep` ile kontrol edildi.)
 
 ### Değerlendirilen alternatif: ayrı bir `ParkingDeskFacade` sınıfı
@@ -62,3 +63,47 @@ iletecekti; yeni bir şey gizlemeyen, yalnızca kalıp adı taşıyan bir katman
   (ör. sorgular ayrı bir sınıfa). Şu an 5 genel işlem var.
 - Ekran, sonuç kayıtları üzerinden domain tiplerini (`ParkingSession`, `ParkingSlot`) okur. Katmanlı mimaride
   sunumun domain'i *okuması* kabul edilebilir; domain'i değiştiremez çünkü bu tipler değişmezdir.
+
+## 3. Builder (M3) — `SmartParkSetup`
+
+### Problem (SQLite aşamasında ortaya çıktı)
+Kalıcı kayıt eklenince uygulamayı kurmanın gerçekten birden fazla seçeneği oldu:
+
+| Seçenek | Değerler | Varsayılan |
+|---|---|---|
+| Yerleşim | standart (2 kat) / karşılaştırma (1 kat) | standart |
+| Tahsis | Smallest Fit / First Fit | Smallest Fit |
+| Tarife | örnek tarife | 25.00 TL/saat |
+| Saat | sistem saati / elle ilerleyen demo saati | sistem |
+| Kayıt | bellek / SQLite dosyası | bellek (`fromArgs` ile: `smartpark.db`) |
+
+Bunlardan biri **geçersiz bir birleşim** üretir: demo saati her açılışta 15.12.2026 09:00'a döner; kalıcı
+kayıtla kullanılırsa önceki çalıştırmadan kalan bir oturumun çıkışı girişinden önce düşer ve ücret
+hesaplanamaz. Builder'dan önce servis 5 parametreli kurucuyla konsol, Swing ve iki demoda ayrı ayrı
+kuruluyordu; komut satırı seçenekleri de iki `main` metodunda ayrı ayrı okunuyordu.
+
+### Çözüm
+```java
+SmartParkApp app = SmartParkSetup.defaults()
+        .layout(DemoLayouts.strategyComparisonLot())
+        .strategy(new FirstFitStrategy())
+        .demoClockStartingAt(SmartParkSetup.DEMO_START)
+        .build();                       // geçerlilik kontrolü burada
+
+SmartParkApp app = SmartParkSetup.fromArgs(args).build();   // konsol ve Swing aynı seçenekler
+```
+- Seçenekler adıyla verilir; verilmeyen varsayılanını korur.
+- `build()` geçersiz birleşimi açık bir mesajla reddeder (`SetupBuilderTests`).
+- Sonuç `SmartParkApp`: servis, (varsa) demo saati ve ekranda gösterilen kayıt yeri açıklaması.
+- Builder `bootstrap` paketindedir, çünkü hem `application` hem `infrastructure` sınıflarını tanıması gerekir
+  (uygulamanın "kurulduğu yer", composition root). İş kuralı içermez.
+
+### Değerlendirilen alternatifler
+- **Kurucuyu her yerde doğrudan çağırmak:** geçerlilik kuralı her çağrı yerinde tekrar edilmeliydi.
+- **Statik fabrika metotları** (`forDemo()`, `forProduction()` …): seçenekler birbirinden bağımsız
+  olduğu için birleşim sayısı kadar metot gerekirdi.
+
+### Bedeli
+- İki sınıf daha (`SmartParkSetup`, `SmartParkApp`).
+- Testler servisi hâlâ doğrudan kurucuyla kurar (her testte neyin kullanıldığı açıkça görünsün diye);
+  yani iki kurulum yolu var. Builder'ın kendisi `SetupBuilderTests` ile test edilir.

@@ -2,8 +2,8 @@
 
 Software Design and Architecture dönem projesi · Son teslim: **18 Aralık 2026**
 
-> **Durum (8 Aralık 2026):** Konsol çekirdeği, iki tahsis stratejisi ve Swing görevli ekranı çalışıyor;
-> 39/39 kontrol geçiyor. SQLite kalıcı kaydı henüz yok: uygulama kapanınca kayıtlar silinir (bkz. [Takvim](#6-takvim)).
+> **Durum (8 Aralık 2026):** Konsol çekirdeği, iki tahsis stratejisi, Swing görevli ekranı ve SQLite kalıcı
+> kaydı çalışıyor; 62/62 kontrol geçiyor. Kalan: M10 ölçümü, ADR, mimari belge ve diyagram (bkz. [Takvim](#6-takvim)).
 
 ![Swing görevli ekranı](docs/images/swing-desk.png)
 
@@ -61,6 +61,17 @@ güvenlik/yetkilendirme (tek bilgisayar, tek kullanıcı), erişilebilirlik ve g
 3. **Zaman `java.time`, para `BigDecimal`.** Kayan noktalı sayılarda 0.1 + 0.2 ≠ 0.3 sorunu paraya yansımasın diye.
 4. **Test için harici kütüphane yok.** JUnit indirmeden, yalnızca JDK ile çalışan küçük bir kontrol yardımcısı
    (`test/com/smartpark/Check.java`). *Bedel:* JUnit'in raporlama ve IDE entegrasyonu yok.
+5. **Kalıcı kayıt yerel SQLite dosyasında; tutarlılık iki katmanda.** Servis kuralları kontrol eder,
+   veritabanındaki kısmi benzersiz indeksler "aynı yer/aynı plaka iki aktif oturum" durumunu dosya düzeyinde
+   de imkânsız kılar. Ayrıntı: [docs/design/persistence.md](docs/design/persistence.md).
+   *Bedel:* tek harici bağımlılık (`lib/sqlite-jdbc`, 12 MB).
+
+### Kayıt hangi koşullarda korunur (özet)
+- Varsayılan çalıştırmada her başarılı giriş/çıkış, ekranda gösterilmeden önce `smartpark.db` dosyasına yazılır.
+  Normal kapanış ve ani sonlanma sonrası yeniden açılışta aktif oturumlar bulundu (denendi).
+- `--demo` ve `--memory` modları bilinçli olarak **kalıcı değildir**.
+- Dosya çalışma klasöründe oluşur (Eclipse'te proje kökü); başka klasörden başlatmak başka bir dosya açar.
+  Açılışta tam yol ekranda gösterilir. Elektrik kesintisi senaryosu denenmedi.
 
 ### Örnek tarife
 - **Başlayan her saat 25,00 TL, en az 1 saat.**
@@ -81,14 +92,19 @@ SmartPark/
 │  │  └─ allocation/          SlotAllocationStrategy, FirstFitStrategy, SmallestFitStrategy
 │  ├─ application/            Kullanım senaryoları: ParkingService (giriş, çıkış, doluluk, kat görünümü;
 │  │                          arayüzler için Facade rolü), ParkingSessionRepository (depolama sınırı), sonuç tipleri
-│  ├─ infrastructure/         InMemoryParkingSessionRepository, ManualClock, DemoLayouts
+│  ├─ infrastructure/         InMemoryParkingSessionRepository, SqliteParkingSessionRepository,
+│  │                          ManualClock, DemoLayouts
+│  ├─ bootstrap/              SmartParkSetup (Builder: uygulamayı kurar, seçenekleri doğrular), SmartParkApp
 │  └─ presentation/
 │     ├─ console/             ConsoleApp (görevli menüsü), ScriptedDemo, StrategyComparisonDemo
 │     └─ swing/               SmartParkSwingApp, ParkingDeskPanel (formlar), FloorMapPanel, DemoClockBar
-├─ test/com/smartpark/        AllTests + davranış, tarife, strateji, kat görünümü ve Swing (headless) kontrolleri
+├─ test/com/smartpark/        AllTests + davranış (bellek ve SQLite ile), tarife, strateji, kat görünümü,
+│                             Swing (headless), kalıcılık ve kurulum kontrolleri
+├─ lib/                       sqlite-jdbc-3.54.1.0.jar (tek harici bağımlılık)
 ├─ docs/
 │  ├─ refactor/               SOLID önce/sonra kaydı ve diff
-│  ├─ design/patterns.md      Kalıplar (Strategy, Facade) ve reddedilen alternatifler
+│  ├─ design/patterns.md      Kalıplar (Strategy, Facade, Builder) ve reddedilen alternatifler
+│  ├─ design/persistence.md   SQLite şeması, tutarlılık kuralları, kaydın korunduğu koşullar
 │  ├─ images/                 Ekran görüntüleri
 │  └─ evidence/               Derleme/test/demo çıktılarının ham kayıtları
 ├─ build.ps1                  Komut satırından derle + test + demo
@@ -97,7 +113,7 @@ SmartPark/
 
 Konsol ve Swing aynı `ParkingService` işlemlerini kullanır; iş kuralı arayüz koduna yazılmaz.
 Bağımlılık yönü tek yönlüdür: `presentation → application → domain`; `infrastructure`, `application`'daki
-arayüzü uygular. Bounded context: tek bir **Parking Operations** bağlamı (araç, park yeri, oturum,
+arayüzü uygular; `bootstrap` hepsini birleştirip uygulamayı kurar. Bounded context: tek bir **Parking Operations** bağlamı (araç, park yeri, oturum,
 uygunluk, ücret). Paketler teknik katmanlardır, ayrı bounded context değildir.
 
 ---
@@ -105,7 +121,7 @@ uygunluk, ücret). Paketler teknik katmanlardır, ayrı bounded context değildi
 ## 3. Çalıştırma
 
 Gereken: JDK 21 veya üstü (geliştirme makinesinde Temurin 25 kullanıldı; kod Java 21 seviyesinde derlenir).
-Harici kütüphane yok.
+Tek harici kütüphane SQLite sürücüsüdür ve `lib/` klasöründe depoyla birlikte gelir (indirme gerekmez).
 
 ### Eclipse'te
 1. **File → Import… → General → Existing Projects into Workspace → Next**.
@@ -116,12 +132,16 @@ Harici kütüphane yok.
    | Ne | Sınıf | Argüman |
    |---|---|---|
    | Testler | `test/com/smartpark/AllTests.java` | — |
-   | **Swing görevli ekranı** | `presentation/swing/SmartParkSwingApp.java` | — (sistem saati) |
-   | Swing, sunum modu | `SmartParkSwingApp.java` | `--demo` (saati +15 dk / +1 saat ileri alma düğmeleri) |
-   | Swing, First Fit ile | `SmartParkSwingApp.java` | `--first-fit` (`--demo` ile birlikte de verilebilir) |
-   | Görevli konsolu (etkileşimli) | `presentation/console/ConsoleApp.java` | — |
+   | **Swing görevli ekranı** | `presentation/swing/SmartParkSwingApp.java` | — (sistem saati, kayıt `smartpark.db`) |
+   | Swing, sunum modu | `SmartParkSwingApp.java` | `--demo` (saat ileri alma düğmeleri; kayıt bellekte) |
+   | Görevli konsolu (etkileşimli) | `presentation/console/ConsoleApp.java` | — (kayıt `smartpark.db`) |
    | Tekrarlanabilir demo + strateji karşılaştırması | `ConsoleApp.java` | `--demo` (*Run Configurations… → Arguments*) |
+   Diğer seçenekler (Swing ve konsol için aynı): `--first-fit`, `--memory` (kalıcı değil), `--db=<dosya>`.
 5. Türkçe karakterler bozuk görünürse: *Run Configurations → Common → Encoding → UTF-8*.
+6. Konsolda `WARNING: A restricted method ... System::load` görülürse bu yalnızca JDK 24+ uyarısıdır;
+   kaldırmak için *Run Configurations → Arguments → VM arguments*: `--enable-native-access=ALL-UNNAMED`.
+7. `lib/sqlite-jdbc-3.54.1.0.jar` sınıf yolunda değilse (*Build Path*'te görünmüyorsa): jar'a sağ tık →
+   *Build Path → Add to Build Path*.
 
 ### Komut satırında (PowerShell)
 ```powershell
@@ -130,7 +150,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 Derler, tüm kontrolleri çalıştırır (hata varsa durur) ve konsol `--demo` senaryosunu oynatır.
 Swing ekranını komut satırından açmak için (önce `build.ps1` çalışmış olmalı):
 ```powershell
-java -cp out com.smartpark.presentation.swing.SmartParkSwingApp --demo
+java --enable-native-access=ALL-UNNAMED -cp "out;lib\sqlite-jdbc-3.54.1.0.jar" com.smartpark.presentation.swing.SmartParkSwingApp
 ```
 Ekran görüntüsünü yeniden üretmek için:
 ```powershell
@@ -141,7 +161,7 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
 
 ## 4. Demo sırası (sunum için)
 
-1. `AllTests` → **39 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
+1. `AllTests` → **62 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
 2. **Swing, `--demo`** (saat 15.12.2026 09:00):
    `34ABC123` Standart → *Kat 1 / Yer 02*, kutucuk kırmızıya döner, doluluk 1/8 →
    aynı plakayı tekrar gir → kırmızı hata mesajı →
@@ -153,6 +173,8 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
    (boş küçük/standart yerler ve kural gösterilir) → 60 dk'da çıkış **25,00 TL** → 61 dk'da çıkış **50,00 TL**
    → doluluk güncellenir → bekleyen büyük araç boşalan yere girer → çıkmış ve bilinmeyen araç için açıklayıcı hata.
 4. Strateji karşılaştırması: **First Fit 1/2, Smallest Fit 2/2**.
+5. **Kalıcılık:** Swing'i argümansız aç → iki araç gir → pencereyi kapat → yeniden aç: kutucuklar ve doluluk
+   aynı; aynı plakayla giriş "zaten otoparkta" der. (Sunumdan önce eski `smartpark.db` dosyasını silin.)
 
 ---
 
@@ -162,7 +184,7 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
 |---|---|---|
 | M1 Kalite nitelikleri | Bu README | §1 |
 | M2 SOLID + yapı | **Tamam** | [docs/refactor/SOLID-before-after.md](docs/refactor/SOLID-before-after.md) |
-| M3 Yaratımsal/yapısal kalıp (≥2) | 1/2 | Facade (rol: `ParkingService`) — [docs/design/patterns.md](docs/design/patterns.md); ikinci kalıp yalnızca gerçek ihtiyaçla |
+| M3 Yaratımsal/yapısal kalıp (≥2) | **Tamam** (2/2) | Facade (rol: `ParkingService`), Builder (`SmartParkSetup`) — [docs/design/patterns.md](docs/design/patterns.md) |
 | M4 Strategy | **Tamam** | `domain/allocation`, `AllocationStrategyTests` |
 | M5 Mimari stil | Kısmen | Katmanlı monolit kuruldu; gerekçe/alternatifler belgesi yazılacak |
 | M6 Bounded context | Kısmen | §2'de tanımlandı; mimari belgede genişletilecek |
@@ -181,7 +203,8 @@ Proje 8 Aralık'ta başladığı için takvim sıkıştırıldı.
 |---|---|---|
 | 8 Ara | Konsol çekirdeği + iki strateji + SOLID kaydı | ✅ |
 | 9–11 Ara | Swing: giriş–çıkış formu, kat görünümü, doluluk, ücret | ✅ (8 Ara'da bitti) |
-| 12–14 Ara | SQLite kalıcı kayıt + yeniden açılış doğrulaması; M10 ölçümü | ⏳ |
+| 12–14 Ara | SQLite kalıcı kayıt + yeniden açılış doğrulaması | ✅ (8 Ara'da bitti) |
+| 12–14 Ara | M10 ölçülebilir kalite senaryosu (hedef ölçümden önce yazılacak) | ⏳ |
 | 15 Ara | **Özellik dondurma** | |
 | 16–17 Ara | ADR, mimari belge, C4/bileşen diyagramı, temiz kurulum testi, prova | |
 | 18 Ara | **Teslim** | |

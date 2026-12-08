@@ -7,9 +7,14 @@ public final class AllTests {
         System.setProperty("java.awt.headless", "true"); // Swing testleri pencere açmadan çalışır
         HourlyTariffTests.run();
         ParkingServiceBehaviorTests.run();
+        ParkingServiceBehaviorTests.run("SQLite", lot ->
+                new com.smartpark.infrastructure.SqliteParkingSessionRepository(TempDatabases.newFile(), lot));
         AllocationStrategyTests.run();
         FloorStatusTests.run();
         com.smartpark.presentation.swing.SwingDeskTests.run();
+        SqlitePersistenceTests.run();
+        SetupBuilderTests.run();
+        TempDatabases.deleteAll();
         System.out.println();
         System.out.println("Sonuç: " + Check.passed() + " başarılı, " + Check.failed() + " başarısız");
         if (Check.failed() > 0) {

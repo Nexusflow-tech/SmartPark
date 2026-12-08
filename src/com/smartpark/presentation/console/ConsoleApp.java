@@ -1,24 +1,23 @@
 package com.smartpark.presentation.console;
 
 import com.smartpark.application.ParkingService;
-import com.smartpark.domain.HourlyTariff;
+import com.smartpark.application.StorageException;
+import com.smartpark.bootstrap.SmartParkApp;
+import com.smartpark.bootstrap.SmartParkSetup;
 import com.smartpark.domain.ParkingException;
 import com.smartpark.domain.ParkingSession;
 import com.smartpark.domain.VehicleSize;
-import com.smartpark.domain.allocation.SmallestFitStrategy;
-import com.smartpark.infrastructure.DemoLayouts;
-import com.smartpark.infrastructure.InMemoryParkingSessionRepository;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.time.Clock;
 import java.util.Locale;
 
 /**
  * Konsol giriş noktası.
  * <ul>
- *   <li>Argümansız: görevli menüsü (etkileşimli giriş/çıkış).</li>
+ *   <li>Argümansız: görevli menüsü; kayıtlar {@code smartpark.db} dosyasında kalıcıdır.</li>
+ *   <li>{@code --memory}, {@code --db=<dosya>}, {@code --first-fit}: bkz. {@link SmartParkSetup#fromArgs}.</li>
  *   <li>{@code --demo}: sabit saatli, tekrarlanabilir senaryo + strateji karşılaştırması.</li>
  * </ul>
  */
@@ -31,10 +30,9 @@ public final class ConsoleApp {
             new StrategyComparisonDemo(System.out).run();
             return;
         }
-        ParkingService service = new ParkingService(DemoLayouts.standardLot(),
-                new InMemoryParkingSessionRepository(), HourlyTariff.sample(), Clock.systemDefaultZone(),
-                new SmallestFitStrategy());
-        new ConsoleApp(service).loop(new BufferedReader(new InputStreamReader(System.in)));
+        SmartParkApp app = SmartParkSetup.fromArgs(args).build();
+        System.out.println("Kayıt yeri: " + app.storageDescription());
+        new ConsoleApp(app.service()).loop(new BufferedReader(new InputStreamReader(System.in)));
     }
 
     private final ParkingService service;
@@ -71,6 +69,8 @@ public final class ConsoleApp {
                 }
             } catch (ParkingException e) {
                 System.out.println("HATA: " + e.getMessage());
+            } catch (StorageException e) {
+                System.out.println("KAYIT HATASI: " + e.getMessage());
             }
         }
     }

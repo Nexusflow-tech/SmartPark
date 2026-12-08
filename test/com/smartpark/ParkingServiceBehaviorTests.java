@@ -4,6 +4,7 @@ import com.smartpark.application.EntryResult;
 import com.smartpark.application.ExitResult;
 import com.smartpark.application.OccupancyReport;
 import com.smartpark.application.ParkingService;
+import com.smartpark.application.ParkingSessionRepository;
 import com.smartpark.domain.HourlyTariff;
 import com.smartpark.domain.ParkingException;
 import com.smartpark.domain.ParkingException.Reason;
@@ -17,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Function;
 
 import static com.smartpark.Check.equal;
 import static com.smartpark.Check.fails;
@@ -33,16 +35,24 @@ import static com.smartpark.domain.VehicleSize.STANDARD;
 public final class ParkingServiceBehaviorTests {
 
     private static ManualClock clock;
+    private static Function<ParkingLot, ParkingSessionRepository> repositories;
 
     /** Test düzeneği: servisin nasıl kurulduğu yalnızca burada yazılır. */
     static ParkingService newService(ParkingLot lot) {
         clock = ManualClock.at("2026-12-15T09:00:00");
-        return new ParkingService(lot, new InMemoryParkingSessionRepository(), HourlyTariff.sample(), clock,
+        return new ParkingService(lot, repositories.apply(lot), HourlyTariff.sample(), clock,
                 new FirstFitStrategy());
     }
 
+    /** Bellek içi depo ile çalıştırır. */
     public static void run() {
-        System.out.println("ParkingServiceBehaviorTests");
+        run("bellek", lot -> new InMemoryParkingSessionRepository());
+    }
+
+    /** Aynı kontrolleri verilen depo türüyle çalıştırır (ör. her test için yeni bir SQLite dosyası). */
+    public static void run(String storageLabel, Function<ParkingLot, ParkingSessionRepository> repositoryFactory) {
+        repositories = repositoryFactory;
+        System.out.println("ParkingServiceBehaviorTests [" + storageLabel + "]");
 
         test("giriş: uygun yer seçilir, kat ve yer numarası döner", () -> {
             ParkingService s = newService(DemoLayouts.standardLot());

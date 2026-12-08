@@ -1,15 +1,13 @@
 package com.smartpark.presentation.console;
 
 import com.smartpark.application.ParkingService;
-import com.smartpark.domain.HourlyTariff;
+import com.smartpark.bootstrap.SmartParkSetup;
 import com.smartpark.domain.ParkingException;
 import com.smartpark.domain.VehicleSize;
 import com.smartpark.domain.allocation.FirstFitStrategy;
 import com.smartpark.domain.allocation.SlotAllocationStrategy;
 import com.smartpark.domain.allocation.SmallestFitStrategy;
 import com.smartpark.infrastructure.DemoLayouts;
-import com.smartpark.infrastructure.InMemoryParkingSessionRepository;
-import com.smartpark.infrastructure.ManualClock;
 
 import java.io.PrintStream;
 import java.util.List;
@@ -30,9 +28,11 @@ public final class StrategyComparisonDemo {
     public void run() {
         out.println("=== Strateji karşılaştırması: Kat 1 = [01 Büyük, 02 Küçük]; gelenler: küçük, sonra büyük ===");
         for (SlotAllocationStrategy strategy : List.of(new FirstFitStrategy(), new SmallestFitStrategy())) {
-            ParkingService service = new ParkingService(DemoLayouts.strategyComparisonLot(),
-                    new InMemoryParkingSessionRepository(), HourlyTariff.sample(),
-                    ManualClock.at("2026-12-15T09:00:00"), strategy);
+            ParkingService service = SmartParkSetup.defaults()
+                    .layout(DemoLayouts.strategyComparisonLot())
+                    .strategy(strategy)
+                    .demoClockStartingAt(SmartParkSetup.DEMO_START)
+                    .build().service();
             int accepted = 0;
             out.println("-- " + strategy.name());
             for (String[] arrival : new String[][]{{"34KUC01", "SMALL"}, {"34BUY01", "LARGE"}}) {

@@ -1,12 +1,11 @@
 package com.smartpark.presentation.console;
 
 import com.smartpark.application.ParkingService;
-import com.smartpark.domain.HourlyTariff;
+import com.smartpark.bootstrap.SmartParkApp;
+import com.smartpark.bootstrap.SmartParkSetup;
 import com.smartpark.domain.ParkingException;
 import com.smartpark.domain.VehicleSize;
 import com.smartpark.domain.allocation.SmallestFitStrategy;
-import com.smartpark.infrastructure.DemoLayouts;
-import com.smartpark.infrastructure.InMemoryParkingSessionRepository;
 import com.smartpark.infrastructure.ManualClock;
 
 import java.io.PrintStream;
@@ -25,9 +24,12 @@ public final class ScriptedDemo {
     }
 
     public void run() {
-        ManualClock clock = ManualClock.at("2026-12-15T09:00:00");
-        ParkingService service = new ParkingService(DemoLayouts.standardLot(),
-                new InMemoryParkingSessionRepository(), HourlyTariff.sample(), clock, new SmallestFitStrategy());
+        SmartParkApp app = SmartParkSetup.defaults()
+                .demoClockStartingAt(SmartParkSetup.DEMO_START)
+                .strategy(new SmallestFitStrategy())
+                .build();
+        ParkingService service = app.service();
+        ManualClock clock = app.demoClock().orElseThrow();
 
         out.println("=== SmartPark konsol demosu (tarife: başlayan saat " + service.tariff().hourlyRate()
                 + " TL, tahsis: " + service.allocationStrategy().name() + ") ===");
