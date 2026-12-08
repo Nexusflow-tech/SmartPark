@@ -1,0 +1,42 @@
+package com.smartpark.domain;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Objects;
+
+/**
+ * Bir aracın girişten çıkışa kadar olan park kaydı.
+ * {@code exitTime == null} ise oturum aktiftir ve {@link #slot()} dolu sayılır.
+ * Değişmezdir: çıkışta {@link #close} yeni, kapanmış bir oturum döndürür.
+ */
+public record ParkingSession(String id, Vehicle vehicle, ParkingSlot slot,
+                             LocalDateTime entryTime, LocalDateTime exitTime, BigDecimal fee) {
+
+    public ParkingSession {
+        Objects.requireNonNull(id);
+        Objects.requireNonNull(vehicle);
+        Objects.requireNonNull(slot);
+        Objects.requireNonNull(entryTime);
+        if (exitTime != null && exitTime.isBefore(entryTime)) {
+            throw new IllegalArgumentException("Çıkış zamanı giriş zamanından önce olamaz.");
+        }
+    }
+
+    public static ParkingSession start(String id, Vehicle vehicle, ParkingSlot slot, LocalDateTime entryTime) {
+        if (!slot.fits(vehicle.size())) {
+            throw new IllegalArgumentException(vehicle + " aracı " + slot.describe() + " yerine sığmaz.");
+        }
+        return new ParkingSession(id, vehicle, slot, entryTime, null, null);
+    }
+
+    public boolean isActive() {
+        return exitTime == null;
+    }
+
+    public ParkingSession close(LocalDateTime exitTime, BigDecimal fee) {
+        if (!isActive()) {
+            throw new IllegalStateException("Oturum zaten kapanmış: " + id);
+        }
+        return new ParkingSession(id, vehicle, slot, entryTime, Objects.requireNonNull(exitTime), Objects.requireNonNull(fee));
+    }
+}

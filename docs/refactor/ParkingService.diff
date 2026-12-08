@@ -1,0 +1,64 @@
+--- before/ParkingService.java
++++ after/ParkingService.java
+@@ -9,6 +9,7 @@
+ import com.smartpark.domain.ParkingSlot;
+ import com.smartpark.domain.Vehicle;
+ import com.smartpark.domain.VehicleSize;
++import com.smartpark.domain.allocation.SlotAllocationStrategy;
+ 
+ import java.math.BigDecimal;
+ import java.time.Clock;
+@@ -41,12 +42,15 @@
+     private final ParkingSessionRepository sessions;
+     private final HourlyTariff tariff;
+     private final Clock clock;
++    private final SlotAllocationStrategy allocation;
+ 
+-    public ParkingService(ParkingLot lot, ParkingSessionRepository sessions, HourlyTariff tariff, Clock clock) {
++    public ParkingService(ParkingLot lot, ParkingSessionRepository sessions, HourlyTariff tariff, Clock clock,
++                          SlotAllocationStrategy allocation) {
+         this.lot = lot;
+         this.sessions = sessions;
+         this.tariff = tariff;
+         this.clock = clock;
++        this.allocation = allocation;
+     }
+ 
+     /** Araç girişi: uygun boş yeri seçer ve oturum açar. */
+@@ -59,8 +63,12 @@
+                             + ", giriş " + TIME.format(active.get().entryTime()) + ".");
+         }
+         Set<String> occupied = occupiedSlotIds();
+-        ParkingSlot slot = findFirstFreeSlot(vehicle.size(), occupied)
++        List<ParkingSlot> candidates = lot.eligibleSlots(vehicle.size(), occupied);
++        ParkingSlot slot = allocation.choose(vehicle.size(), candidates)
+                 .orElseThrow(() -> noSuitableSlot(vehicle, occupied));
++        if (!candidates.contains(slot)) { // strateji aday dışı bir yer döndüremez
++            throw new IllegalStateException(allocation.name() + " aday olmayan bir yer seçti: " + slot.id());
++        }
+ 
+         ParkingSession session = ParkingSession.start(UUID.randomUUID().toString(), vehicle, slot, now());
+         sessions.save(session);
+@@ -106,18 +114,12 @@
+         return tariff;
+     }
+ 
+-    // --- yardımcılar ---
+-
+-    /** Sabit liste sırasındaki ilk boş ve araca uygun yeri seçer. */
+-    private Optional<ParkingSlot> findFirstFreeSlot(VehicleSize size, Set<String> occupied) {
+-        for (ParkingSlot slot : lot.allSlots()) {
+-            if (!occupied.contains(slot.id()) && slot.fits(size)) {
+-                return Optional.of(slot);
+-            }
+-        }
+-        return Optional.empty();
++    public SlotAllocationStrategy allocationStrategy() {
++        return allocation;
+     }
+ 
++    // --- yardımcılar ---
++
+     private Set<String> occupiedSlotIds() {
+         Set<String> ids = new HashSet<>();
+         for (ParkingSession s : sessions.findAllActive()) {
