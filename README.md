@@ -4,7 +4,7 @@ Software Design and Architecture dönem projesi · Son teslim: **18 Aralık 2026
 
 > **Durum (8 Aralık 2026):** Konsol çekirdeği, iki tahsis stratejisi, Swing görevli ekranı ve SQLite kalıcı
 > kaydı çalışıyor; 67/67 kontrol geçiyor. M10 ölçüldü; mimari belge, ADR ve diyagramlar yazıldı.
-> Kalan: temiz kurulum testi ve prova (bkz. [Takvim](#6-takvim)).
+> Temiz kurulum testi geçti ([kayıt](docs/evidence/clean-install.md)); Eclipse'te içe aktarma ve prova kaldı (bkz. [Takvim](#6-takvim)).
 
 ![Swing görevli ekranı](docs/images/swing-desk.png)
 
@@ -125,6 +125,7 @@ uygunluk, ücret). Paketler teknik katmanlardır, ayrı bounded context değildi
 ## 3. Çalıştırma
 
 Gereken: JDK 21 veya üstü (geliştirme makinesinde Temurin 25 kullanıldı; kod Java 21 seviyesinde derlenir).
+GitHub'dan yeni bir klasöre indirip bu adımlarla çalıştırma denendi: [docs/evidence/clean-install.md](docs/evidence/clean-install.md).
 Tek harici kütüphane SQLite sürücüsüdür ve `lib/` klasöründe depoyla birlikte gelir (indirme gerekmez).
 
 ### Eclipse'te
@@ -211,7 +212,8 @@ Proje 8 Aralık'ta başladığı için takvim sıkıştırıldı.
 | 12–14 Ara | M10 ölçülebilir kalite senaryosu | ✅ (8 Ara'da bitti) |
 | 15 Ara | **Özellik dondurma** | |
 | 16–17 Ara | ADR, mimari belge, C4/bileşen diyagramı | ✅ (8 Ara'da bitti) |
-| 16–17 Ara | Temiz kurulum testi, prova | |
+| 16–17 Ara | Temiz kurulum testi (komut satırı) | ✅ (8 Ara'da bitti) |
+| 16–17 Ara | Eclipse'te içe aktarma kontrolü, prova | |
 | 18 Ara | **Teslim** | |
 
 Süre daralırsa öncelik sırası: çalışan giriş–çıkış → mimari kanıt → testler. Görsel süsler ve ek özellikler önce çıkarılır.
