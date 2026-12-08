@@ -15,6 +15,7 @@ public final class AllTests {
         SqlitePersistenceTests.run();
         com.smartpark.infrastructure.SqliteQueryPlanTests.run();
         SetupBuilderTests.run();
+        ArchitectureRulesTests.run();
         TempDatabases.deleteAll();
         System.out.println();
         System.out.println("Sonuç: " + Check.passed() + " başarılı, " + Check.failed() + " başarısız");

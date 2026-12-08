@@ -1,0 +1,110 @@
+HourlyTariffTests
+  OK    0 dk -> en az 1 saat
+  OK    59 dk -> 1 saat
+  OK    tam 60 dk sınırı -> 1 saat
+  OK    60 dk 59 sn -> 1 saat (saniye aşağı yuvarlanır)
+  OK    61 dk -> 2 saat
+  OK    tam 120 dk sınırı -> 2 saat
+  OK    121 dk -> 3 saat
+  OK    ücret BigDecimal ve 2 ondalık: 61 dk -> 50.00
+  OK    negatif süre reddedilir
+ParkingServiceBehaviorTests [bellek]
+  OK    giriş: uygun yer seçilir, kat ve yer numarası döner
+  OK    aktif araç tekrar giriş yapamaz (farklı yazımla da)
+  OK    bir yer aynı anda iki araca verilmez
+  OK    uygunsuz boyut: boş yer olsa bile sebep açıklanır
+  OK    çıkış: süre, ücret ve yerin boşalması
+  OK    çıkış: tam saat sınırı (60 dk) 1 saat ücretlenir
+  OK    bilinmeyen araç çıkışı açıklayıcı hata verir
+  OK    daha önce çıkmış araç tekrar çıkamaz, mesaj çıkış zamanını söyler
+  OK    çıkıştan sonra aynı araç yeniden giriş yapabilir
+  OK    kat bazında ve toplam doluluk güncellenir
+  OK    geçersiz plaka reddedilir
+ParkingServiceBehaviorTests [SQLite]
+  OK    giriş: uygun yer seçilir, kat ve yer numarası döner
+  OK    aktif araç tekrar giriş yapamaz (farklı yazımla da)
+  OK    bir yer aynı anda iki araca verilmez
+  OK    uygunsuz boyut: boş yer olsa bile sebep açıklanır
+  OK    çıkış: süre, ücret ve yerin boşalması
+  OK    çıkış: tam saat sınırı (60 dk) 1 saat ücretlenir
+  OK    bilinmeyen araç çıkışı açıklayıcı hata verir
+  OK    daha önce çıkmış araç tekrar çıkamaz, mesaj çıkış zamanını söyler
+  OK    çıkıştan sonra aynı araç yeniden giriş yapabilir
+  OK    kat bazında ve toplam doluluk güncellenir
+  OK    geçersiz plaka reddedilir
+AllocationStrategyTests
+  OK    First Fit listedeki ilk adayı seçer
+  OK    Smallest Fit en küçük uygun yeri seçer
+  OK    Smallest Fit eşitlikte sabit liste sırasını kullanır (1-02, 1-03 değil)
+  OK    aday yoksa iki strateji de boş döner
+  OK    ortak uygunluk: dolu ve sığmayan yerler aday olmaz, liste değiştirilemez
+  OK    servis, aday dışı yer döndüren stratejiyi kabul etmez
+  OK    karşılaştırma demosu: First Fit 1/2 kabul
+  OK    karşılaştırma demosu: Smallest Fit 2/2 kabul
+  OK    iki strateji de temel kuralları korur (Smallest Fit ile tekrar giriş reddi)
+FloorStatusTests
+  OK    kat görünümü sabit sırayla tüm yerleri ve plakaları verir
+  OK    kat görünümü ve doluluk raporu aynı sayıları verir
+SwingDeskTests (headless)
+  OK    ekran açılışta boş otoparkı gösterir
+  OK    giriş formu: yer gösterilir, doluluk ve kat görünümü güncellenir
+  OK    tekrar giriş: hata kırmızı gösterilir, doluluk değişmez
+  OK    uygun yer yoksa sebep ekranda görünür
+  OK    çıkış formu: 61 dk sonra 2 saat ve 50.00 TL gösterilir, yer boşalır
+  OK    bilinmeyen plaka çıkışı açıklayıcı hata verir
+  OK    dolu yere tıklamak plakayı çıkış alanına yazar
+  OK    HTML/özel karakterli geçersiz girdi güvenle gösterilir
+SqlitePersistenceTests
+  OK    yeniden açılınca aktif oturumlar, doluluk ve yerler aynen bulunur
+  OK    yeniden açılıştan sonra aktif araç tekrar giremez, yer başkasına verilmez
+  OK    yeniden açılıştan sonra çıkış, kayıtlı giriş saatine göre ücretlenir
+  OK    veritabanı aynı yere ikinci aktif oturumu reddeder (servis atlansa bile)
+  OK    veritabanı aynı plakanın ikinci aktif oturumunu reddeder
+  OK    kayıtlı yer yerleşimde yoksa açılışta anlaşılır hata verilir
+SqliteQueryPlanTests
+  OK    aktif oturum sorgusu indeks kullanır (tam tablo taraması yok)
+SetupBuilderTests
+  OK    varsayılan kurulum: Smallest Fit, sistem saati, bellek içi kayıt
+  OK    --demo: demo saati 09:00'da başlar ve kayıt bellek içidir
+  OK    --first-fit ve --db=<dosya> uygulanır
+  OK    demo saati + kalıcı kayıt birleşimi reddedilir
+  OK    bilinmeyen komut satırı seçeneği reddedilir
+  OK    yerleşim ve strateji adıyla verilebilir (karşılaştırma demosu)
+Mimari kurallar (katman bağımlılık yönü):
+  OK    src/ klasörü bulunur ve her katmanda kaynak dosya vardır
+  OK    hiçbir katman izin verilmeyen bir katmanı kullanmaz (domain hiçbir şeye bağlı değil)
+  OK    konsol ve Swing arayüzleri birbirini kullanmaz
+  OK    JDBC yalnızca infrastructure'da, Swing/AWT yalnızca presentation.swing'de kullanılır
+
+Sonuç: 67 başarılı, 0 başarısız
+=== SmartPark konsol demosu (tarife: başlayan saat 25.00 TL, tahsis: Smallest Fit) ===
+DOLULUK  Kat 1: 0/4  Kat 2: 0/4  | Toplam: 0/8
+GİRİŞ OK  34ABC123 (Standart) -> Kat 1 / Yer 02 (Standart)  [giriş 15.12.2026 09:00]
+GİRİŞ OK  06XYZ06 (Büyük) -> Kat 1 / Yer 04 (Büyük)  [giriş 15.12.2026 09:00]
+GİRİŞ OK  35KLM35 (Büyük) -> Kat 2 / Yer 04 (Büyük)  [giriş 15.12.2026 09:00]
+-- aynı araç tekrar giriş yapmaya çalışıyor:
+HATA [ALREADY_PARKED] 34ABC123 plakalı araç zaten otoparkta: Kat 1 / Yer 02 (Standart), giriş 15.12.2026 09:00.
+-- büyük yerler dolu, üçüncü büyük araç geliyor (boş küçük/standart yer var):
+HATA [NO_SUITABLE_SLOT] Büyük araç için uygun boş yer yok. Boş yerler: 3 Küçük, 2 Standart. Büyük araç yalnızca Büyük yere park edebilir.
+DOLULUK  Kat 1: 2/4  Kat 2: 1/4  | Toplam: 3/8
+-- 60 dakika sonra (tam saat sınırı):
+ÇIKIŞ OK  34ABC123 <- Kat 1 / Yer 02 (Standart)  süre 1 sa 0 dk, 1 saat, ücret 25.00 TL
+-- 1 dakika daha (toplam 61 dk):
+ÇIKIŞ OK  06XYZ06 <- Kat 1 / Yer 04 (Büyük)  süre 1 sa 1 dk, 2 saat, ücret 50.00 TL
+DOLULUK  Kat 1: 0/4  Kat 2: 1/4  | Toplam: 1/8
+-- büyük yer boşaldı, bekleyen büyük araç tekrar deniyor:
+GİRİŞ OK  16BUS16 (Büyük) -> Kat 1 / Yer 04 (Büyük)  [giriş 15.12.2026 10:01]
+-- daha önce çıkmış araç ve bilinmeyen araç çıkış yapmaya çalışıyor:
+HATA [NO_ACTIVE_SESSION] 34ABC123 plakalı aracın aktif park kaydı yok; araç 15.12.2026 10:00 tarihinde çıkış yapmış.
+HATA [NO_ACTIVE_SESSION] 99ZZZ99 plakasıyla kayıtlı bir giriş bulunamadı. Plakayı kontrol edin.
+DOLULUK  Kat 1: 1/4  Kat 2: 1/4  | Toplam: 2/8
+
+=== Strateji karşılaştırması: Kat 1 = [01 Büyük, 02 Küçük]; gelenler: küçük, sonra büyük ===
+-- First Fit
+   GİRİŞ OK  34KUC01 (Küçük) -> Kat 1 / Yer 01 (Büyük)  [giriş 15.12.2026 09:00]
+   HATA [NO_SUITABLE_SLOT] Büyük araç için uygun boş yer yok. Boş yerler: 1 Küçük. Büyük araç yalnızca Büyük yere park edebilir.
+   Sonuç: 1/2 kabul
+-- Smallest Fit
+   GİRİŞ OK  34KUC01 (Küçük) -> Kat 1 / Yer 02 (Küçük)  [giriş 15.12.2026 09:00]
+   GİRİŞ OK  34BUY01 (Büyük) -> Kat 1 / Yer 01 (Büyük)  [giriş 15.12.2026 09:00]
+   Sonuç: 2/2 kabul

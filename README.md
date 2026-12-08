@@ -3,7 +3,8 @@
 Software Design and Architecture dönem projesi · Son teslim: **18 Aralık 2026**
 
 > **Durum (8 Aralık 2026):** Konsol çekirdeği, iki tahsis stratejisi, Swing görevli ekranı ve SQLite kalıcı
-> kaydı çalışıyor; 63/63 kontrol geçiyor. M10 ölçüldü. Kalan: ADR, mimari belge ve diyagram (bkz. [Takvim](#6-takvim)).
+> kaydı çalışıyor; 67/67 kontrol geçiyor. M10 ölçüldü; mimari belge, ADR ve diyagramlar yazıldı.
+> Kalan: temiz kurulum testi ve prova (bkz. [Takvim](#6-takvim)).
 
 ![Swing görevli ekranı](docs/images/swing-desk.png)
 
@@ -99,9 +100,10 @@ SmartPark/
 │     ├─ console/             ConsoleApp (görevli menüsü), ScriptedDemo, StrategyComparisonDemo
 │     └─ swing/               SmartParkSwingApp, ParkingDeskPanel (formlar), FloorMapPanel, DemoClockBar
 ├─ test/com/smartpark/        AllTests + davranış (bellek ve SQLite ile), tarife, strateji, kat görünümü,
-│                             Swing (headless), kalıcılık ve kurulum kontrolleri
+│                             Swing (headless), kalıcılık, kurulum ve katman bağımlılık kontrolleri
 ├─ lib/                       sqlite-jdbc-3.54.1.0.jar (tek harici bağımlılık)
 ├─ docs/
+│  ├─ architecture/           Mimari belge (M5–M8, C4 diyagramları) ve adr/ (M9)
 │  ├─ refactor/               SOLID önce/sonra kaydı ve diff
 │  ├─ design/patterns.md      Kalıplar (Strategy, Facade, Builder) ve reddedilen alternatifler
 │  ├─ design/persistence.md   SQLite şeması, tutarlılık kuralları, kaydın korunduğu koşullar
@@ -114,7 +116,8 @@ SmartPark/
 
 Konsol ve Swing aynı `ParkingService` işlemlerini kullanır; iş kuralı arayüz koduna yazılmaz.
 Bağımlılık yönü tek yönlüdür: `presentation → application → domain`; `infrastructure`, `application`'daki
-arayüzü uygular; `bootstrap` hepsini birleştirip uygulamayı kurar. Bounded context: tek bir **Parking Operations** bağlamı (araç, park yeri, oturum,
+arayüzü uygular; `bootstrap` hepsini birleştirip uygulamayı kurar. Bu yön `ArchitectureRulesTests` ile test edilir.
+Diyagramlar ve gerekçeler: [docs/architecture/architecture.md](docs/architecture/architecture.md). Bounded context: tek bir **Parking Operations** bağlamı (araç, park yeri, oturum,
 uygunluk, ücret). Paketler teknik katmanlardır, ayrı bounded context değildir.
 
 ---
@@ -162,7 +165,7 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
 
 ## 4. Demo sırası (sunum için)
 
-1. `AllTests` → **63 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
+1. `AllTests` → **67 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
 2. **Swing, `--demo`** (saat 15.12.2026 09:00):
    `34ABC123` Standart → *Kat 1 / Yer 02*, kutucuk kırmızıya döner, doluluk 1/8 →
    aynı plakayı tekrar gir → kırmızı hata mesajı →
@@ -187,11 +190,11 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
 | M2 SOLID + yapı | **Tamam** | [docs/refactor/SOLID-before-after.md](docs/refactor/SOLID-before-after.md) |
 | M3 Yaratımsal/yapısal kalıp (≥2) | **Tamam** (2/2) | Facade (rol: `ParkingService`), Builder (`SmartParkSetup`) — [docs/design/patterns.md](docs/design/patterns.md) |
 | M4 Strategy | **Tamam** | `domain/allocation`, `AllocationStrategyTests` |
-| M5 Mimari stil | Kısmen | Katmanlı monolit kuruldu; gerekçe/alternatifler belgesi yazılacak |
-| M6 Bounded context | Kısmen | §2'de tanımlandı; mimari belgede genişletilecek |
-| M7 Dağıtım kararı | Planlandı | Tek uygulama; ADR ile birlikte |
-| M8 Resilience | Uygulanmadı (gerekçeli) | Servisler arası/harici ağ çağrısı yok |
-| M9 ADR | Planlandı | Modüler/katmanlı monolit kararı |
+| M5 Mimari stil | **Tamam** | Katmanlı monolit; alternatifler ve bileşen diyagramı: [architecture.md §3–4](docs/architecture/architecture.md); yön `ArchitectureRulesTests` ile korunur |
+| M6 Bounded context | **Tamam** | Tek bağlam *Parking Operations*, ortak dil sözlüğü, sınırın dışı: [architecture.md §5](docs/architecture/architecture.md) |
+| M7 Dağıtım kararı | **Tamam** | Tek uygulama + yerel SQLite; kararı ne değiştirir: [architecture.md §6](docs/architecture/architecture.md) |
+| M8 Resilience | Uygulanmadı (gerekçeli) | Ağ çağrısı yok; mevcut arıza durumları ve denenmeyenler: [architecture.md §7](docs/architecture/architecture.md) |
+| M9 ADR | **Tamam** | [ADR-0001: tek bağlamlı katmanlı monolit](docs/architecture/adr/0001-katmanli-monolit.md) |
 | M10 Ölçülebilir senaryo | **Tamam** | [docs/quality/M10-response-time.md](docs/quality/M10-response-time.md): hedef (p95 ≤ 100 ms) ölçümden önce commit'lendi; önce 19,4 ms, indeks refactor'ı sonrası 11,3 ms; geçmişe bağlı büyüme giderildi |
 
 ---
@@ -207,7 +210,8 @@ Proje 8 Aralık'ta başladığı için takvim sıkıştırıldı.
 | 12–14 Ara | SQLite kalıcı kayıt + yeniden açılış doğrulaması | ✅ (8 Ara'da bitti) |
 | 12–14 Ara | M10 ölçülebilir kalite senaryosu | ✅ (8 Ara'da bitti) |
 | 15 Ara | **Özellik dondurma** | |
-| 16–17 Ara | ADR, mimari belge, C4/bileşen diyagramı, temiz kurulum testi, prova | |
+| 16–17 Ara | ADR, mimari belge, C4/bileşen diyagramı | ✅ (8 Ara'da bitti) |
+| 16–17 Ara | Temiz kurulum testi, prova | |
 | 18 Ara | **Teslim** | |
 
 Süre daralırsa öncelik sırası: çalışan giriş–çıkış → mimari kanıt → testler. Görsel süsler ve ek özellikler önce çıkarılır.
