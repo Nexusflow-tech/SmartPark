@@ -31,6 +31,9 @@ final class FloorMapPanel extends JPanel {
     static final Color FREE = new Color(0xDFF3E3);
     static final Color OCCUPIED = new Color(0xF6D5D5);
 
+    /** Bir satırdaki en fazla kutucuk sayısı. */
+    static final int COLUMNS = 8;
+
     private final Consumer<String> onOccupiedSlotClicked;
     private final Map<String, JPanel> tiles = new HashMap<>();
 
@@ -44,7 +47,8 @@ final class FloorMapPanel extends JPanel {
         removeAll();
         tiles.clear();
         for (FloorStatus floor : floors) {
-            JPanel row = new JPanel(new GridLayout(1, floor.capacity(), 8, 0));
+            // Kalabalık katlarda kutucuklar alt satıra geçer (en fazla COLUMNS sütun).
+            JPanel row = new JPanel(new GridLayout(0, Math.min(floor.capacity(), COLUMNS), 6, 6));
             row.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createTitledBorder("Kat " + floor.floorNumber() + "  —  "
                             + floor.occupied() + "/" + floor.capacity() + " dolu"),
@@ -67,7 +71,7 @@ final class FloorMapPanel extends JPanel {
 
     private JPanel tile(SlotStatus status) {
         JPanel tile = new JPanel(new BorderLayout());
-        tile.setPreferredSize(new Dimension(120, 70));
+        tile.setPreferredSize(new Dimension(96, 58));
         tile.setBackground(status.isOccupied() ? OCCUPIED : FREE);
         tile.setBorder(BorderFactory.createLineBorder(Color.GRAY));
 

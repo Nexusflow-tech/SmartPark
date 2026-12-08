@@ -29,7 +29,7 @@ import static com.smartpark.domain.VehicleSize.STANDARD;
 public final class AllocationStrategyTests {
 
     private static ParkingService service(ParkingLot lot, SlotAllocationStrategy strategy) {
-        return new ParkingService(lot, new InMemoryParkingSessionRepository(), HourlyTariff.sample(),
+        return TestServices.service(lot, new InMemoryParkingSessionRepository(), HourlyTariff.sample(),
                 ManualClock.at("2026-12-15T09:00:00"), strategy);
     }
 

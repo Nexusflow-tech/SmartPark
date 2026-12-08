@@ -8,13 +8,15 @@ public final class AllTests {
         HourlyTariffTests.run();
         ParkingServiceBehaviorTests.run();
         ParkingServiceBehaviorTests.run("SQLite", lot ->
-                new com.smartpark.infrastructure.SqliteParkingSessionRepository(TempDatabases.newFile(), lot));
+                new com.smartpark.infrastructure.SqliteParkingSessionRepository(TempDatabases.newFile()));
         AllocationStrategyTests.run();
         FloorStatusTests.run();
         com.smartpark.presentation.swing.SwingDeskTests.run();
         SqlitePersistenceTests.run();
         com.smartpark.infrastructure.SqliteQueryPlanTests.run();
         SetupBuilderTests.run();
+        SettingsTests.run();
+        com.smartpark.presentation.swing.SettingsPanelTests.run();
         ArchitectureRulesTests.run();
         TempDatabases.deleteAll();
         System.out.println();

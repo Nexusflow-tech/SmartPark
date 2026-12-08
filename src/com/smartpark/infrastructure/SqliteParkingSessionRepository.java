@@ -2,7 +2,7 @@ package com.smartpark.infrastructure;
 
 import com.smartpark.application.ParkingSessionRepository;
 import com.smartpark.application.StorageException;
-import com.smartpark.domain.ParkingLot;
+import com.smartpark.domain.HourlyTariff;
 import com.smartpark.domain.ParkingSession;
 import com.smartpark.domain.ParkingSlot;
 import com.smartpark.domain.Vehicle;
@@ -19,10 +19,10 @@ import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Park oturumlarını yerel bir SQLite dosyasında saklar.
@@ -34,8 +34,12 @@ import java.util.Optional;
  * <p><b>Kalıcılık:</b> Giriş tek bir INSERT, çıkış tek bir UPDATE'tir; her biri kendi başına
  * otomatik commit edilir. İşlem ekranda "başarılı" görünmeden önce dosyaya yazılmıştır.</p>
  *
- * <p>Park yerleri kodda tanımlıdır ({@link ParkingLot}); tabloda yalnızca yer kimliği tutulur ve
- * okurken yerleşimdeki yere çevrilir.</p>
+ * <p>Her oturum, yerin kimliği ve boyutunu ve <b>girişteki tarifeyi</b> kendisiyle birlikte saklar. Böylece
+ * yerleşim sonradan değişse (kat silinse) veya tarife değişse bile eski kayıtlar aynen okunur ve içerideki araç
+ * girişteki tarifeyle öder. Yerleşim ve güncel tarife {@link SqliteParkingSettingsRepository} tablolarındadır.</p>
+ *
+ * <p><b>Eski dosyalar:</b> Bu sütunlar eklenmeden önce oluşturulmuş bir {@code smartpark.db} açıldığında eksik
+ * sütunlar eklenir ve eski kayıtlar doldurulur (bkz. {@link #migrateLegacyRows}).</p>
  */
 public final class SqliteParkingSessionRepository implements ParkingSessionRepository {
 
@@ -45,6 +49,9 @@ public final class SqliteParkingSessionRepository implements ParkingSessionRepos
                 plate        TEXT NOT NULL,
                 vehicle_size TEXT NOT NULL CHECK (vehicle_size IN ('SMALL','STANDARD','LARGE')),
                 slot_id      TEXT NOT NULL,
+                slot_size    TEXT CHECK (slot_size IN ('SMALL','STANDARD','LARGE')),
+                entry_fee    TEXT,
+                hourly_rate  TEXT,
                 entry_time   TEXT NOT NULL,
                 exit_time    TEXT,
                 fee          TEXT,
@@ -59,36 +66,81 @@ public final class SqliteParkingSessionRepository implements ParkingSessionRepos
 
     /** findAllActive sorgusu; testler sorgu planını bununla kontrol eder. */
     static final String FIND_ALL_ACTIVE_SQL =
-            "SELECT id, plate, vehicle_size, slot_id, entry_time, exit_time, fee"
+            "SELECT id, plate, vehicle_size, slot_id, slot_size, entry_fee, hourly_rate, entry_time, exit_time, fee"
                     + " FROM parking_session WHERE exit_time IS NULL ORDER BY rowid";
 
     /** Zamanlar sabit biçimde, saniyeli ISO metin olarak saklanır; böylece metin sıralaması zaman sırasıdır. */
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
-    private static final String COLUMNS = "id, plate, vehicle_size, slot_id, entry_time, exit_time, fee";
+    private static final String COLUMNS =
+            "id, plate, vehicle_size, slot_id, slot_size, entry_fee, hourly_rate, entry_time, exit_time, fee";
+
+    /** Bu sürümden önce tek tarife vardı ve kodda sabitti: giriş ücreti yok, başlayan her saat 25,00 TL. */
+    static final HourlyTariff LEGACY_TARIFF = HourlyTariff.sample();
 
     private final String url;
-    private final Map<String, ParkingSlot> slotsById = new HashMap<>();
 
     /**
-     * Dosyayı açar (yoksa oluşturur), tabloyu hazırlar ve kayıtlı aktif oturumların
-     * yerleşimle uyumlu olduğunu kontrol eder.
+     * Dosyayı açar (yoksa oluşturur), tabloyu hazırlar ve eski biçimdeki kayıtları yeni sütunlara taşır.
+     * Kayıtlı aktif oturumların yerleşimle uyumu {@code ParkingService} açılırken kontrol edilir.
      */
-    public SqliteParkingSessionRepository(Path databaseFile, ParkingLot lot) {
+    public SqliteParkingSessionRepository(Path databaseFile) {
         this.url = "jdbc:sqlite:" + databaseFile.toAbsolutePath();
-        for (ParkingSlot slot : lot.allSlots()) {
-            slotsById.put(slot.id(), slot);
-        }
         try (Connection c = connect(); Statement st = c.createStatement()) {
+            c.setAutoCommit(false);
             for (String sql : SCHEMA.split(";")) {
-                if (!sql.isBlank()) {
+                if (!sql.isBlank() && !sql.contains("INDEX")) {
                     st.execute(sql);
                 }
             }
+            migrateLegacyRows(c, st);
+            for (String sql : SCHEMA.split(";")) {
+                if (sql.contains("INDEX")) {
+                    st.execute(sql);
+                }
+            }
+            c.commit();
         } catch (SQLException e) {
             throw new StorageException("Veritabanı açılamadı: " + databaseFile.toAbsolutePath(), e);
         }
-        findAllActive(); // yerleşimde olmayan bir yere ait aktif kayıt varsa burada açıkça hata verir
+    }
+
+    /**
+     * Eski dosyalar için: eksik sütunları ekler ve eski kayıtları doldurur.
+     * <ul>
+     *   <li>Tarife: o zamanki tek tarife ({@link #LEGACY_TARIFF}).</li>
+     *   <li>Yer boyutu: aynı dosyadaki yerleşim tablosundan ({@code parking_slot}). Eski dosyada bu tablo,
+     *       ayarlar deposu açılırken o zamanki sabit yerleşimle oluşturulur; bu yüzden kurulumda önce ayarlar açılır.</li>
+     * </ul>
+     */
+    private static void migrateLegacyRows(Connection c, Statement st) throws SQLException {
+        Set<String> columns = new HashSet<>();
+        try (ResultSet rs = st.executeQuery("PRAGMA table_info(parking_session)")) {
+            while (rs.next()) {
+                columns.add(rs.getString("name"));
+            }
+        }
+        for (String column : List.of("slot_size", "entry_fee", "hourly_rate")) {
+            if (!columns.contains(column)) {
+                st.execute("ALTER TABLE parking_session ADD COLUMN " + column + " TEXT");
+            }
+        }
+        try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE parking_session SET entry_fee = ?, hourly_rate = ? WHERE hourly_rate IS NULL")) {
+            ps.setString(1, LEGACY_TARIFF.entryFee().toPlainString());
+            ps.setString(2, LEGACY_TARIFF.hourlyRate().toPlainString());
+            ps.executeUpdate();
+        }
+        boolean hasLayout;
+        try (ResultSet rs = st.executeQuery(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'parking_slot'")) {
+            hasLayout = rs.next();
+        }
+        if (hasLayout) {
+            st.execute("UPDATE parking_session SET slot_size = (SELECT p.size FROM parking_slot p"
+                    + " WHERE printf('%d-%02d', p.floor, p.number) = parking_session.slot_id)"
+                    + " WHERE slot_size IS NULL");
+        }
     }
 
     @Override
@@ -112,16 +164,19 @@ public final class SqliteParkingSessionRepository implements ParkingSessionRepos
 
     @Override
     public void save(ParkingSession s) {
-        String sql = "INSERT INTO parking_session (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?) "
+        String sql = "INSERT INTO parking_session (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 + "ON CONFLICT(id) DO UPDATE SET exit_time = excluded.exit_time, fee = excluded.fee";
         try (Connection c = connect(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, s.id());
             ps.setString(2, s.vehicle().plate());
             ps.setString(3, s.vehicle().size().name());
             ps.setString(4, s.slot().id());
-            ps.setString(5, TIME.format(s.entryTime()));
-            ps.setString(6, s.exitTime() == null ? null : TIME.format(s.exitTime()));
-            ps.setString(7, s.fee() == null ? null : s.fee().toPlainString());
+            ps.setString(5, s.slot().size().name());
+            ps.setString(6, s.tariff().entryFee().toPlainString());
+            ps.setString(7, s.tariff().hourlyRate().toPlainString());
+            ps.setString(8, TIME.format(s.entryTime()));
+            ps.setString(9, s.exitTime() == null ? null : TIME.format(s.exitTime()));
+            ps.setString(10, s.fee() == null ? null : s.fee().toPlainString());
             ps.executeUpdate();
         } catch (SQLException e) {
             throw new StorageException("Park kaydı yazılamadı (" + s.vehicle().plate() + ", "
@@ -154,17 +209,23 @@ public final class SqliteParkingSessionRepository implements ParkingSessionRepos
 
     private ParkingSession map(ResultSet rs) throws SQLException {
         String slotId = rs.getString("slot_id");
-        ParkingSlot slot = slotsById.get(slotId);
-        if (slot == null) {
-            throw new StorageException("Veritabanındaki " + slotId + " yeri otopark yerleşiminde yok. "
-                    + "Yerleşim değişmiş olabilir; veritabanı dosyasını kontrol edin.", null);
+        String slotSize = rs.getString("slot_size");
+        String[] parts = slotId.split("-");
+        if (slotSize == null || parts.length != 2) {
+            throw new StorageException("Veritabanındaki " + slotId + " yerinin boyutu bilinmiyor; bu yer otopark "
+                    + "yerleşiminde yok. Veritabanı dosyasını kontrol edin.", null);
         }
+        ParkingSlot slot = new ParkingSlot(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]),
+                VehicleSize.valueOf(slotSize));
+        HourlyTariff tariff = new HourlyTariff(new BigDecimal(rs.getString("entry_fee")),
+                new BigDecimal(rs.getString("hourly_rate")));
         String exit = rs.getString("exit_time");
         String fee = rs.getString("fee");
         return new ParkingSession(
                 rs.getString("id"),
                 new Vehicle(rs.getString("plate"), VehicleSize.valueOf(rs.getString("vehicle_size"))),
                 slot,
+                tariff,
                 LocalDateTime.parse(rs.getString("entry_time"), TIME),
                 exit == null ? null : LocalDateTime.parse(exit, TIME),
                 fee == null ? null : new BigDecimal(fee));

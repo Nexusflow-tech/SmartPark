@@ -3,10 +3,18 @@
 Software Design and Architecture dönem projesi · Son teslim: **18 Aralık 2026**
 
 > **Durum (8 Aralık 2026):** Konsol çekirdeği, iki tahsis stratejisi, Swing görevli ekranı ve SQLite kalıcı
-> kaydı çalışıyor; 67/67 kontrol geçiyor. M10 ölçüldü; mimari belge, ADR ve diyagramlar yazıldı.
+> kaydı çalışıyor; katlar, kat başına yer sayıları ve tarife (giriş ücreti dahil) görevli ekranından ayarlanıyor.
+> 91/91 kontrol geçiyor. M10 ölçüldü; mimari belge, ADR ve diyagramlar yazıldı.
 > Temiz kurulum testi geçti ([kayıt](docs/evidence/clean-install.md)); Eclipse'te içe aktarma ve prova kaldı (bkz. [Takvim](#6-takvim)).
 
 ![Swing görevli ekranı](docs/images/swing-desk.png)
+
+<details><summary>30 yerli üçüncü kat eklenmiş ekran ve ayarlar paneli</summary>
+
+![Üç katlı görevli ekranı](docs/images/swing-desk-3-floors.png)
+![Kat ve tarife ayarları](docs/images/swing-settings.png)
+
+</details>
 
 ---
 
@@ -18,10 +26,13 @@ elle takip ediyor. Hatalar: aynı yerin iki araca verilmesi, içerideki aracın 
 büyük yerlerin küçük araçlarla dolup büyük araçların geri çevrilmesi.
 
 ### Kapsam
-- Önceden tanımlı en az iki kat; park yerleri **Küçük / Standart / Büyük**.
+- Katlar ve her kattaki **Küçük / Standart / Büyük** yer sayısı görevli ekranından ayarlanır
+  (varsayılan: 2 kat × 4 yer; bir katta en fazla 200 yer, en fazla 20 kat).
 - Giriş: plaka + boyut → sistem uygun boş yeri seçer, kat ve yer numarasını gösterir.
 - Çıkış: plaka → aktif oturum bulunur, süre ve ücret hesaplanır, yer boşalır.
 - Kat bazında ve toplam doluluk.
+- Tarife görevli tarafından yazılır: isteğe bağlı **giriş ücreti** + **saatlik ücret**.
+- Kat ve tarife ayarları Swing ekranındadır (*Kat ve Tarife Ayarları…*); konsol menüsünde yoktur.
 - İki tahsis yöntemi: **First Fit** ve **Smallest Fit**.
 
 **Kapsam dışı:** rezervasyon, plaka tanıma, sensör, gerçek ödeme, bulut, mobil, makine öğrenmesi,
@@ -40,6 +51,9 @@ dinamik fiyatlandırma, geniş veri analizi. Doluluk yalnızca uygulamanın kayd
 2. **Araç çıkışı** — Görevli plaka girer → süre, ücretlenen saat ve ücret gösterilir, yer boşalır
    *veya* sebep gösterilir (bu plakayla giriş yok / araç şu saatte zaten çıkmış).
 3. **Doluluk sorgusu** — Kat bazında ve toplam dolu/kapasite.
+4. **Kat ve tarife ayarı** — Görevli kat ekler, boş bir katın yer sayılarını değiştirir veya boş katı siler;
+   giriş ücretini ve saatlik ücreti değiştirir → değişiklik kaydedilir *veya* sebep gösterilir
+   (kat boş değil / son kat silinemez / geçersiz tutar).
 
 ### Öncelikli kalite nitelikleri
 
@@ -66,19 +80,29 @@ güvenlik/yetkilendirme (tek bilgisayar, tek kullanıcı), erişilebilirlik ve g
    veritabanındaki kısmi benzersiz indeksler "aynı yer/aynı plaka iki aktif oturum" durumunu dosya düzeyinde
    de imkânsız kılar. Ayrıntı: [docs/design/persistence.md](docs/design/persistence.md).
    *Bedel:* tek harici bağımlılık (`lib/sqlite-jdbc`, 12 MB).
+6. **Yerleşim ve tarife ayarlanabilir, ama içerideki araçları asla etkilemez.**
+   Yeni kat her zaman eklenebilir; var olan bir kat yalnızca içinde araç yokken değiştirilir veya silinir
+   (dolu bir yer kaybolamaz). Her park oturumu **girişteki tarifeyi** kendisiyle saklar; görevli tarifeyi
+   değiştirse de içerideki müşteri girdiği andaki fiyattan öder. Değişiklik önce kaydedilir, sonra ekrana yansır.
+   *Bedel:* oturum tablosunda tarife ve yer boyutu tekrar saklanır; eski veritabanı dosyaları açılışta dönüştürülür.
 
 ### Kayıt hangi koşullarda korunur (özet)
-- Varsayılan çalıştırmada her başarılı giriş/çıkış, ekranda gösterilmeden önce `smartpark.db` dosyasına yazılır.
+- Varsayılan çalıştırmada her başarılı giriş/çıkış ve her kat/tarife değişikliği, ekranda gösterilmeden önce
+  `smartpark.db` dosyasına yazılır.
   Normal kapanış ve ani sonlanma sonrası yeniden açılışta aktif oturumlar bulundu (denendi).
 - `--demo` ve `--memory` modları bilinçli olarak **kalıcı değildir**.
 - Dosya çalışma klasöründe oluşur (Eclipse'te proje kökü); başka klasörden başlatmak başka bir dosya açar.
   Açılışta tam yol ekranda gösterilir. Elektrik kesintisi senaryosu denenmedi.
 
-### Örnek tarife
-- **Başlayan her saat 25,00 TL, en az 1 saat.**
+### Tarife
+- **Ücret = giriş ücreti + başlayan her saat × saatlik ücret, en az 1 saat.** İkisini de görevli yazar
+  (*Kat ve Tarife Ayarları…*). Giriş ücreti 0 olabilir; saatlik ücret 0'dan büyük olmalı; en fazla 2 ondalık.
+- Varsayılan (ilk açılış): giriş ücreti yok, **başlayan her saat 25,00 TL**.
 - Süre önce tam dakikaya **aşağı** yuvarlanır (saniyeler sayılmaz), sonra kısmi saat **yukarı** yuvarlanır.
-- Örnekler: 0 dk → 1 saat · 59 dk → 1 saat · **60 dk → 1 saat** · 60 dk 59 sn → 1 saat · **61 dk → 2 saat** · 120 dk → 2 saat · 121 dk → 3 saat.
-  Hepsi `HourlyTariffTests` içinde test edilir.
+- Saat örnekleri: 0 dk → 1 saat · 59 dk → 1 saat · **60 dk → 1 saat** · 60 dk 59 sn → 1 saat · **61 dk → 2 saat** · 120 dk → 2 saat · 121 dk → 3 saat
+  (`HourlyTariffTests`).
+- Giriş ücretiyle örnek (giriş 10 TL, saatlik 25 TL): 0 dk → 35,00 · 60 dk → 35,00 · 61 dk → 60,00 TL (`SettingsTests`).
+- Tarife değişince içerideki araç **girişteki** tarifeyle öder; yeni tarife yalnızca sonraki girişlere uygulanır.
 
 ---
 
@@ -92,15 +116,16 @@ SmartPark/
 │  │  ├─ ParkingSession, HourlyTariff, ParkingException
 │  │  └─ allocation/          SlotAllocationStrategy, FirstFitStrategy, SmallestFitStrategy
 │  ├─ application/            Kullanım senaryoları: ParkingService (giriş, çıkış, doluluk, kat görünümü;
-│  │                          arayüzler için Facade rolü), ParkingSessionRepository (depolama sınırı), sonuç tipleri
-│  ├─ infrastructure/         InMemoryParkingSessionRepository, SqliteParkingSessionRepository,
-│  │                          ManualClock, DemoLayouts
+│  │                          kat/tarife ayarları; arayüzler için Facade rolü), ParkingSessionRepository ve
+│  │                          ParkingSettingsRepository (depolama sınırları), ParkingSettings, sonuç tipleri
+│  ├─ infrastructure/         Bellek ve SQLite depoları (oturumlar + yerleşim/tarife), ManualClock, DemoLayouts
 │  ├─ bootstrap/              SmartParkSetup (Builder: uygulamayı kurar, seçenekleri doğrular), SmartParkApp
 │  └─ presentation/
 │     ├─ console/             ConsoleApp (görevli menüsü), ScriptedDemo, StrategyComparisonDemo
-│     └─ swing/               SmartParkSwingApp, ParkingDeskPanel (formlar), FloorMapPanel, DemoClockBar
+│     └─ swing/               SmartParkSwingApp, ParkingDeskPanel (formlar), FloorMapPanel, DemoClockBar,
+│                             SettingsPanel (kat ve tarife ayarları)
 ├─ test/com/smartpark/        AllTests + davranış (bellek ve SQLite ile), tarife, strateji, kat görünümü,
-│                             Swing (headless), kalıcılık, kurulum ve katman bağımlılık kontrolleri
+│                             Swing (headless), kalıcılık, kurulum, ayarlar ve katman bağımlılık kontrolleri
 ├─ lib/                       sqlite-jdbc-3.54.1.0.jar (tek harici bağımlılık)
 ├─ docs/
 │  ├─ architecture/           Mimari belge (M5–M8, C4 diyagramları) ve adr/ (M9)
@@ -173,13 +198,18 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
 
 ## 4. Demo sırası (sunum için)
 
-1. `AllTests` → **67 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
+1. `AllTests` → **91 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
 2. **Swing, `--demo`** (saat 15.12.2026 09:00):
    `34ABC123` Standart → *Kat 1 / Yer 02*, kutucuk kırmızıya döner, doluluk 1/8 →
    aynı plakayı tekrar gir → kırmızı hata mesajı →
    iki Büyük araç gir, üçüncü Büyük araç → "uygun boş yer yok" ve boş yerlerin dökümü →
    **+1 saat** → `34ABC123` kutucuğuna tıkla, Çıkış Yap → **25.00 TL** →
    **+15 dk** → 09:00'da giren Büyük aracı 75 dk sonra çıkar → 2 saat, **50.00 TL** → doluluk ve kat görünümü güncellenir.
+2b. **Ayarlar** (aynı pencerede, *Kat ve Tarife Ayarları…*):
+   giriş ücreti **10**, saatlik **30** → *Tarifeyi Kaydet* → Küçük 10, Standart 15, Büyük 5 → *Yeni Kat Ekle* →
+   pencereyi kapat: **Kat 3 (30 yer)** görünür, başlıkta yeni tarife → yeni bir Standart araç gir, **+1 saat**, çıkar →
+   **giriş 10.00 TL + 1 saat × 30.00 TL = 40.00 TL**; tarife değişmeden önce girmiş araç hâlâ eski tarifeyle öder →
+   ayarlarda dolu Kat 1'i seçip *Seçili Katı Sil* → "Kat 1 boş değil (içeride … araç var)".
 3. `ConsoleApp --demo` (aynı kurallar, sabit çıktı):
    giriş ×3 → aynı aracın tekrar girişi reddedilir → büyük yerler doluyken büyük araç reddedilir
    (boş küçük/standart yerler ve kural gösterilir) → 60 dk'da çıkış **25,00 TL** → 61 dk'da çıkış **50,00 TL**

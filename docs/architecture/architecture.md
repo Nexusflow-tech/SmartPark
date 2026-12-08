@@ -37,23 +37,23 @@ noktasıdır**; ikisi aynı anda aynı dosyayı kullanmak için tasarlanmadı.
 ```mermaid
 flowchart TB
     subgraph presentation["presentation — ekranlar"]
-        SW["swing<br/>SmartParkSwingApp, ParkingDeskPanel,<br/>FloorMapPanel, DemoClockBar"]
+        SW["swing<br/>SmartParkSwingApp, ParkingDeskPanel,<br/>FloorMapPanel, SettingsPanel, DemoClockBar"]
         CO["console<br/>ConsoleApp, ScriptedDemo,<br/>StrategyComparisonDemo"]
     end
     subgraph bootstrap["bootstrap — kurulum"]
         BS["SmartParkSetup (Builder)<br/>SmartParkApp"]
     end
     subgraph application["application — kullanım senaryoları"]
-        PS["ParkingService (Facade)<br/>checkIn, checkOut, occupancy, floorStatus"]
-        RP{{"ParkingSessionRepository<br/>(arayüz)"}}
+        PS["ParkingService (Facade)<br/>checkIn, checkOut, occupancy, floorStatus,<br/>addFloor, updateFloor, removeFloor, changeTariff"]
+        RP{{"ParkingSessionRepository<br/>ParkingSettingsRepository<br/>(arayüzler)"}}
     end
     subgraph domain["domain — alan modeli ve kurallar"]
         DM["Vehicle, ParkingLot, ParkingSlot,<br/>ParkingSession, HourlyTariff"]
         ST{{"SlotAllocationStrategy<br/>FirstFit / SmallestFit"}}
     end
     subgraph infrastructure["infrastructure — teknik ayrıntılar"]
-        SQ["SqliteParkingSessionRepository"]
-        IM["InMemoryParkingSessionRepository"]
+        SQ["SqliteParkingSessionRepository<br/>SqliteParkingSettingsRepository"]
+        IM["InMemoryParkingSessionRepository<br/>InMemoryParkingSettingsRepository"]
         MC["ManualClock, DemoLayouts"]
     end
 
@@ -120,7 +120,7 @@ için ayrı "port" paketleri açılmadı.
 | Mikroservisler | Bkz. M7 | Reddedildi |
 | Olay güdümlü (event-driven) | Giriş–çıkış eşzamanlı ve anında cevap bekliyor; dinleyecek ikinci bir sistem yok | Reddedildi |
 
-**Kazanılan:** iş kuralları 67 kontrolün çoğunda ekran ve gerçek saat olmadan test ediliyor; aynı davranış
+**Kazanılan:** iş kuralları 91 kontrolün çoğunda ekran ve gerçek saat olmadan test ediliyor; aynı davranış
 testleri hem bellek hem SQLite deposuyla çalışıyor (`ParkingServiceBehaviorTests`); Swing eklenirken
 `ParkingService`'e yalnızca kat görünümü için `floorStatus()` eklendi, giriş–çıkış kodu değişmedi; SQLite
 eklenirken servis hiç değişmedi.
@@ -143,12 +143,13 @@ Görevlinin ekranda gördüğü kelime, kodda aynı kavrama karşılık gelir.
 |---|---|---|
 | Araç, plaka | `Vehicle`, `plate` | Büyük harfe çevrilmiş, boşluksuz 2–10 harf/rakam |
 | Araç boyutu: Küçük / Standart / Büyük | `VehicleSize` | Araç ve park yeri için aynı ölçek |
-| Kat, yer (`1-02`) | `ParkingFloor`, `ParkingSlot` | Önceden tanımlı yerleşim; çalışırken değişmez |
+| Kat, yer (`1-02`) | `ParkingFloor`, `ParkingSlot` | Görevlinin ayarladığı yerleşim; kat başına Küçük/Standart/Büyük adedi. İçinde araç olan kat değişmez |
 | Uygun yer | `ParkingLot.eligibleSlots` | Boş ve aracın sığdığı yer (yer boyutu ≥ araç boyutu) |
 | Yer seçme yöntemi | `SlotAllocationStrategy` | Uygun yerlerden birini seçme kuralı |
 | Park oturumu, aktif araç | `ParkingSession`, `isActive` | Girişten çıkışa kadar olan kayıt; çıkış zamanı yoksa aktif |
 | Dolu yer | (ayrı alan yok) | Aktif oturumu olan yer |
-| Ücretlenen saat, ücret | `HourlyTariff.billableHours`, `feeFor` | Başlayan her saat; en az 1 saat |
+| Tarife: giriş ücreti, saatlik ücret | `HourlyTariff` | Görevli yazar; her oturum girişteki tarifeyi saklar |
+| Ücretlenen saat, ücret | `HourlyTariff.billableHours`, `feeFor` | Giriş ücreti + başlayan her saat; en az 1 saat |
 | Doluluk | `OccupancyReport`, `FloorStatus` | Kat bazında ve toplam dolu/kapasite |
 
 ### Sınırın içi ve dışı
@@ -167,6 +168,8 @@ Bağlamın değişmez kuralları (invariant) ve nerede korundukları:
 | Bir plakanın en fazla bir aktif oturumu olur | `checkIn` → `ALREADY_PARKED` | `ux_active_plate` |
 | Bir yerin en fazla bir aktif oturumu olur | dolu yer aday olmaz | `ux_active_slot` |
 | Kapanmış oturumun ücreti vardır, aktifin yoktur | `ParkingSession.close` | `CHECK` |
+| Aktif oturumun yeri yerleşimde vardır | dolu kat değiştirilemez/silinemez | açılışta kontrol |
+| İçerideki araç girişteki tarifeyle öder | oturum tarifeyi saklar, çıkış onu kullanır | `entry_fee`, `hourly_rate` sütunları |
 
 Ayrıntı: [../design/persistence.md](../design/persistence.md).
 

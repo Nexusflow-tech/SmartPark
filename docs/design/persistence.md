@@ -5,16 +5,26 @@
 
 ## 1. Ne saklanır
 
-Yalnızca **park oturumları**. Katlar ve park yerleri kodda tanımlıdır (`DemoLayouts`), veritabanında
-yalnızca yer kimliği (`1-02` gibi) tutulur. Yerin dolu olup olmadığı tabloda ayrıca yazılmaz:
-çıkış zamanı boş olan oturumun yeri doludur. Bu, bellekteki tasarımla aynı karardır.
+Üç tablo, tek dosya (`smartpark.db`):
+
+- **`parking_session`** — park oturumları. Her oturum yer kimliğini (`1-02`), yerin boyutunu ve
+  **girişteki tarifeyi** (giriş ücreti + saatlik ücret) kendisiyle birlikte saklar. Böylece kat silinse veya tarife
+  değişse bile eski kayıtlar aynen okunur ve içerideki araç girdiği andaki fiyattan öder.
+- **`parking_slot`** — güncel yerleşim: her yer için kat, numara, boyut (`SqliteParkingSettingsRepository`).
+- **`tariff`** — yeni girişlere uygulanacak güncel tarife (tek satır).
+
+Yerin dolu olup olmadığı hiçbir tabloda ayrıca yazılmaz: çıkış zamanı boş olan oturumun yeri doludur.
+Bu, bellekteki tasarımla aynı karardır.
 
 ```sql
 CREATE TABLE parking_session (
     id           TEXT PRIMARY KEY,
     plate        TEXT NOT NULL,
     vehicle_size TEXT NOT NULL CHECK (vehicle_size IN ('SMALL','STANDARD','LARGE')),
-    slot_id      TEXT NOT NULL,
+    slot_id      TEXT NOT NULL,          -- "1-02"
+    slot_size    TEXT,                   -- yerin boyutu (kat silinse de kayıt okunabilsin)
+    entry_fee    TEXT,                   -- girişteki tarife: giriş ücreti, "10.00"
+    hourly_rate  TEXT,                   -- girişteki tarife: saatlik ücret, "25.00"
     entry_time   TEXT NOT NULL,          -- 2026-12-15T09:00:00 (sabit biçim)
     exit_time    TEXT,                   -- NULL = aktif oturum
     fee          TEXT,                   -- BigDecimal metin olarak: "50.00" (kayan nokta yok)
@@ -23,7 +33,27 @@ CREATE TABLE parking_session (
 CREATE UNIQUE INDEX ux_active_plate ON parking_session(plate)   WHERE exit_time IS NULL;
 CREATE UNIQUE INDEX ux_active_slot  ON parking_session(slot_id) WHERE exit_time IS NULL;
 CREATE INDEX ix_active_sessions ON parking_session(exit_time) WHERE exit_time IS NULL; -- M10 sonrası, hız için
+
+CREATE TABLE parking_slot (
+    floor  INTEGER NOT NULL CHECK (floor >= 1),
+    number INTEGER NOT NULL CHECK (number >= 1),
+    size   TEXT NOT NULL CHECK (size IN ('SMALL','STANDARD','LARGE')),
+    PRIMARY KEY (floor, number)
+);
+CREATE TABLE tariff (id INTEGER PRIMARY KEY CHECK (id = 1), entry_fee TEXT NOT NULL, hourly_rate TEXT NOT NULL);
 ```
+
+Yeni sütunlar `NULL` kabul eder, çünkü eski dosyalara `ALTER TABLE ... ADD COLUMN` ile eklenirler; okurken
+boş olmaları hata sayılır (aşağıda §6).
+
+## 1a. Yerleşim ve tarife değişikliği
+
+- Yerleşim ve tarife **tek transaction** içinde yazılır (`DELETE` + `INSERT` yerler, `UPSERT` tarife): ya hepsi ya hiçbiri.
+- Servis önce kaydeder, kayıt başarılıysa yeni yerleşimi/tarifeyi kullanmaya başlar. Kayıt başarısız olursa ekrandaki
+  yerleşim ve tarife değişmez (`SettingsTests`: "ayar kaydı başarısızsa ...").
+- Dosyada ayar yoksa (yeni dosya), kurulumdaki varsayılanlar yazılır: 2 kat × 4 yer, saatlik 25,00 TL, giriş ücreti yok.
+- Dolu bir kat değiştirilemez/silinemez (servis kuralı); bu yüzden aktif bir oturumun yeri yerleşimden kaybolamaz.
+  Yine de açılışta her aktif oturumun yeri yerleşimde aranır; yoksa uygulama açılmaz ve sebebi söyler.
 
 ## 2. Park yeri ile oturum nasıl çelişmez
 
@@ -32,7 +62,8 @@ CREATE INDEX ix_active_sessions ON parking_session(exit_time) WHERE exit_time IS
 | Aktif araç tekrar giremez | `ParkingService.checkIn` → `ALREADY_PARKED` | `ux_active_plate` |
 | Bir yer aynı anda iki araca verilmez | Dolu yerler aday olmaz (`eligibleSlots`) | `ux_active_slot` |
 | Kapanmış oturumun ücreti vardır, aktifin yoktur | `ParkingSession.close` | `CHECK` kısıtı |
-| Kayıtlı yer, yerleşimde vardır | — | Açılışta kontrol; yoksa anlaşılır hata (`StorageException`) |
+| Aktif oturumun yeri yerleşimde vardır | Dolu kat değiştirilemez/silinemez (`LAYOUT_CHANGE_REJECTED`) | Açılışta kontrol; yoksa anlaşılır hata (`StorageException`) |
+| Yerleşimde aynı yer iki kez yoktur | `ParkingLot` kurucusu | `parking_slot` birincil anahtarı |
 
 Giriş tek bir `INSERT`, çıkış tek bir `UPDATE`'tir. Her biri tek başına atomiktir ve hemen commit edilir;
 bu nedenle "yer işaretlendi ama oturum yazılmadı" gibi yarım kalmış bir ara durum oluşamaz.
@@ -49,7 +80,10 @@ bu nedenle "yer işaretlendi ama oturum yazılmadı" gibi yarım kalmış bir ar
 | Uygulama farklı bir klasörden başlatılır | Farklı bir `smartpark.db` açılır (dosya, çalışma klasörüne göre) | Açılışta tam yol gösterilir |
 | `smartpark.db` silinir veya kopyalanmaz | Kayıtlar kaybolur | — |
 | Elektrik kesintisi / işletim sistemi çökmesi | **Denenmedi.** SQLite'ın varsayılan senkron yazma ayarına güveniliyor | — |
-| Kodda yerleşim değiştirilir ve eski dosyada artık olmayan bir yerde aktif oturum vardır | Uygulama açılmaz, sebebi söyler | `SqlitePersistenceTests` |
+| Kat/yer sayıları veya tarife değiştirilir, uygulama kapatılıp açılır | Yeni yerleşim ve tarife aynen gelir; içerideki araç girişteki tarifeyle öder | `SettingsTests` (SQLite) |
+| Bir kat silinir, o katta daha önce park etmiş aracın kaydı aranır | Eski kayıt okunur ("... tarihinde çıkış yapmış") | `SettingsTests` |
+| Dosya elle değiştirilir ve yerleşimde olmayan bir yerde aktif oturum kalır | Uygulama açılmaz, sebebi söyler | `SqlitePersistenceTests` |
+| Bu özellikten önceki bir `smartpark.db` açılır | Eksik sütunlar eklenir, eski kayıtlar doldurulur (§6); içerideki araçlar 25,00 TL/saat öder | `SettingsTests` ("eski biçimli smartpark.db") |
 
 Eclipse'ten çalıştırıldığında çalışma klasörü proje kökü olduğu için dosya `SmartPark/smartpark.db` olur.
 `*.db` dosyaları `.gitignore` ile depoya eklenmez.
@@ -65,6 +99,9 @@ Eclipse'ten çalıştırıldığında çalışma klasörü proje kökü olduğu 
 
 ## 5. Bilinen sınırlamalar
 
+- **İki pencere ve ayarlar:** Aynı dosya iki pencerede açıkken birinde kat/tarife değiştirilirse, diğeri
+  bunu yeniden açılana kadar görmez; o pencerede de bir ayar kaydedilirse kendi (eski) yerleşimini yazar ve ilk
+  değişikliği geri alır. Tek görevli kapsamında kabul edildi; denenmedi.
 - Aynı dosya aynı anda iki uygulama penceresinde açılırsa: depo her işlemde dosyayı yeniden okuduğu için
   çoğu çakışmayı servis zaten yakalar; iki pencerenin aynı anda aynı yere yazdığı nadir yarışta ise
   veritabanı indeksi ikinci yazmayı reddeder ("Kayıt yapılamadı"). Ancak bir pencerenin kat görünümü,
@@ -74,3 +111,17 @@ Eclipse'ten çalıştırıldığında çalışma klasörü proje kökü olduğu 
   (hedef 100 ms); bu nedenle değiştirilmedi. Bkz. [M10](../quality/M10-response-time.md).
 - JDK 24+ sürücünün yerel kütüphane yüklemesi için uyarı yazar; `--enable-native-access=ALL-UNNAMED`
   JVM argümanı uyarıyı kaldırır (işlevi etkilemez).
+
+## 6. Eski dosyaların dönüştürülmesi (8 Aralık 2026)
+
+Bu özellikten önce yerleşim ve tarife kodda sabitti (2 kat × 4 yer, saatlik 25,00 TL, giriş ücreti yok) ve
+`parking_session` tablosunda `slot_size`, `entry_fee`, `hourly_rate` sütunları yoktu. Eski bir dosya açıldığında:
+
+1. Önce ayarlar deposu açılır: `parking_slot` ve `tariff` tabloları yoksa oluşturulur ve o zamanki sabit
+   yerleşim ve tarifeyle doldurulur (`SmartParkSetup.build`: sıra önemlidir).
+2. Sonra oturum deposu eksik sütunları ekler ve eski satırları doldurur:
+   tarife = o zamanki tek tarife (25,00 TL/saat, giriş yok); yer boyutu = `parking_slot` tablosundaki aynı kimlikli yer.
+3. Hepsi tek transaction içindedir; yarıda kalırsa dosya eski haliyle kalır.
+
+**Varsayım:** Eski dosyalarda tarife hiçbir zaman 25,00 TL dışında olmadı (kodda sabitti, değiştiren bir seçenek yoktu).
+Test: `SettingsTests` → eski şemayla elle oluşturulan dosyada aktif araç 61 dk sonra 50,00 TL öder, kapanmış eski kayıt okunur.

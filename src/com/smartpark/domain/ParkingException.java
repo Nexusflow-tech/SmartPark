@@ -14,7 +14,9 @@ public class ParkingException extends RuntimeException {
         /** Araca uygun boş yer yok. */
         NO_SUITABLE_SLOT,
         /** Çıkış için aktif oturum bulunamadı (bilinmeyen veya zaten çıkmış araç). */
-        NO_ACTIVE_SESSION
+        NO_ACTIVE_SESSION,
+        /** Kat veya yerleşim değişikliği yapılamaz (kat dolu, kat yok, son kat silinemez...). */
+        LAYOUT_CHANGE_REJECTED
     }
 
     private static final long serialVersionUID = 1L;

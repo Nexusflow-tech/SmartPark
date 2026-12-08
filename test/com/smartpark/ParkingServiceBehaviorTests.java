@@ -40,7 +40,7 @@ public final class ParkingServiceBehaviorTests {
     /** Test düzeneği: servisin nasıl kurulduğu yalnızca burada yazılır. */
     static ParkingService newService(ParkingLot lot) {
         clock = ManualClock.at("2026-12-15T09:00:00");
-        return new ParkingService(lot, repositories.apply(lot), HourlyTariff.sample(), clock,
+        return TestServices.service(lot, repositories.apply(lot), HourlyTariff.sample(), clock,
                 new FirstFitStrategy());
     }
 

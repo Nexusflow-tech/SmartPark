@@ -1,0 +1,19 @@
+M10 kontrol ölçümü — ayarlanabilir yerleşim/tarife değişikliğinden sonra (8 Aralık 2026)
+
+Amaç: parking_session tablosuna slot_size, entry_fee, hourly_rate sütunları eklendi ve her satır okunurken
+tarife nesnesi oluşturuluyor. Bunun yanıt süresini değiştirip değiştirmediğini görmek.
+
+Yöntem: Aynı aracı (ResponseTimeBenchmark), aynı koşulda (36.500 kapanmış oturum, geçici klasör), eski kod
+(commit a3f75af) ve yeni kod art arda, iki tur çalıştırıldı. Her çalıştırma 20 ısınma + 200 giriş + 200 çıkış.
+
+Tur  Sürüm  Giriş p50 / p95 / max (ms)     Çıkış p50 / p95 / max (ms)    Başarısız
+1    eski   16.91 / 18.88 / 24.18           15.83 / 18.16 / 27.72          0
+1    yeni   16.75 / 19.37 / 23.76           16.02 / 18.37 / 54.59          0
+2    eski   16.43 / 18.96 / 52.98           15.70 / 17.99 / 24.74          0
+2    yeni   16.60 / 18.92 / 46.70           15.95 / 18.09 / 26.33          0
+
+Sonuç: Eski ve yeni kod arasında ölçülebilir fark yok; hedef (p95 <= 100 ms, max <= 300 ms, 0 başarısız) karşılanıyor.
+
+Not: Bu turdaki mutlak değerler (~16.5 ms), M10 raporundaki "sonra" ölçümünden (9.73 ms) yüksek; eski kod da
+aynı anda aynı değerleri verdiği için fark bu değişiklikten değil, bilgisayarın o anki durumundan kaynaklanıyor.
+Bu yüzden M10 raporundaki sayılar değiştirilmedi; karşılaştırma yalnızca aynı anda ölçülen eski/yeni arasında yapıldı.

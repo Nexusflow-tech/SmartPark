@@ -1,5 +1,6 @@
 package com.smartpark.presentation.swing;
 
+import com.smartpark.TestServices;
 import com.smartpark.application.ParkingService;
 import com.smartpark.domain.HourlyTariff;
 import com.smartpark.domain.VehicleSize;
@@ -26,7 +27,7 @@ public final class SwingDeskTests {
 
     static ParkingDeskPanel newPanel() {
         clock = ManualClock.at("2026-12-15T09:00:00");
-        ParkingService service = new ParkingService(DemoLayouts.standardLot(), new InMemoryParkingSessionRepository(),
+        ParkingService service = TestServices.service(DemoLayouts.standardLot(), new InMemoryParkingSessionRepository(),
                 HourlyTariff.sample(), clock, new SmallestFitStrategy());
         return new ParkingDeskPanel(service);
     }

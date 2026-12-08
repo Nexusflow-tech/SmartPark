@@ -22,7 +22,7 @@ public final class SqliteQueryPlanTests {
 
         test("aktif oturum sorgusu indeks kullanır (tam tablo taraması yok)", () -> {
             Path db = TempDatabases.newFile();
-            new SqliteParkingSessionRepository(db, DemoLayouts.standardLot()); // şemayı kurar
+            new SqliteParkingSessionRepository(db); // şemayı kurar
             StringBuilder plan = new StringBuilder();
             try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + db.toAbsolutePath());
                  Statement st = c.createStatement();

@@ -5,6 +5,7 @@ import com.smartpark.application.ExitResult;
 import com.smartpark.application.OccupancyReport;
 import com.smartpark.application.ParkingService;
 import com.smartpark.application.StorageException;
+import com.smartpark.domain.HourlyTariff;
 import com.smartpark.domain.ParkingException;
 import com.smartpark.domain.VehicleSize;
 
@@ -13,6 +14,7 @@ import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
@@ -25,6 +27,7 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.Window;
 import java.time.Duration;
 import java.time.format.DateTimeFormatter;
 
@@ -50,6 +53,8 @@ public final class ParkingDeskPanel extends JPanel {
     final JButton exitButton = new JButton("Çıkış Yap");
     final JLabel message = new JLabel(" ");
     final JLabel occupancy = new JLabel();
+    final JLabel tariffInfo = new JLabel();
+    final JButton settingsButton = new JButton("Kat ve Tarife Ayarları…");
     final DefaultListModel<String> log = new DefaultListModel<>();
     final FloorMapPanel floorMap;
 
@@ -69,13 +74,18 @@ public final class ParkingDeskPanel extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         add(header(), BorderLayout.NORTH);
         add(forms(), BorderLayout.WEST);
-        add(floorMap, BorderLayout.CENTER);
+        JScrollPane mapScroll = new JScrollPane(floorMap);
+        mapScroll.setBorder(BorderFactory.createEmptyBorder());
+        mapScroll.getVerticalScrollBar().setUnitIncrement(16);
+        mapScroll.setPreferredSize(new Dimension(830, 330));
+        add(mapScroll, BorderLayout.CENTER);
         add(footer(), BorderLayout.SOUTH);
 
         entryButton.addActionListener(e -> onEntry());
         entryPlate.addActionListener(e -> onEntry()); // Enter tuşu
         exitButton.addActionListener(e -> onExit());
         exitPlate.addActionListener(e -> onExit());
+        settingsButton.addActionListener(e -> openSettings());
 
         refresh();
     }
@@ -102,9 +112,11 @@ public final class ParkingDeskPanel extends JPanel {
     void onExit() {
         try {
             ExitResult r = service.checkOut(exitPlate.getText());
+            HourlyTariff t = r.session().tariff(); // girişteki tarife
+            String entryPart = t.hasEntryFee() ? "giriş " + t.entryFee().toPlainString() + " TL + " : "";
             showOk("ÇIKIŞ  " + r.session().vehicle().plate() + "  ←  " + r.session().slot().describe()
-                    + "   |   süre " + duration(r.parkedTime()) + ", " + r.billedHours() + " saat × "
-                    + service.tariff().hourlyRate().toPlainString() + " TL  =  "
+                    + "   |   süre " + duration(r.parkedTime()) + ", " + entryPart + r.billedHours() + " saat × "
+                    + t.hourlyRate().toPlainString() + " TL  =  "
                     + r.fee().toPlainString() + " TL");
             log(HHMM.format(r.session().exitTime()) + "  ÇIKIŞ  " + r.session().vehicle().plate()
                     + " ← " + r.session().slot().id() + "  " + r.fee().toPlainString() + " TL");
@@ -122,13 +134,16 @@ public final class ParkingDeskPanel extends JPanel {
     /** Doluluk ve kat görünümünü servisteki güncel durumdan yeniden çizer. */
     void refresh() {
         OccupancyReport report = service.occupancy();
-        StringBuilder sb = new StringBuilder("Doluluk:  ");
+        String gap = "&nbsp;&nbsp;·&nbsp;&nbsp;"; // HTML art arda boşlukları birleştirir
+        StringBuilder sb = new StringBuilder("Doluluk:&nbsp;&nbsp;");
         for (OccupancyReport.FloorOccupancy f : report.floors()) {
             sb.append("Kat ").append(f.floorNumber()).append(' ')
-                    .append(f.occupied()).append('/').append(f.capacity()).append("    ");
+                    .append(f.occupied()).append('/').append(f.capacity()).append(gap);
         }
         sb.append("Toplam ").append(report.totalOccupied()).append('/').append(report.totalCapacity());
-        occupancy.setText(sb.toString());
+        occupancy.setText("<html><body style='width:800px'>" + sb + "</body></html>");
+        tariffInfo.setText("Tahsis: " + service.allocationStrategy().name() + "   ·   Tarife (yeni girişler): "
+                + service.tariff().describe());
         floorMap.show(service.floorStatus());
     }
 
@@ -138,14 +153,11 @@ public final class ParkingDeskPanel extends JPanel {
         JPanel p = new JPanel(new GridLayout(0, 1, 0, 2));
         JLabel title = new JLabel("SmartPark — Görevli Ekranı");
         title.setFont(title.getFont().deriveFont(Font.BOLD, 18f));
-        JLabel info = new JLabel("Tahsis: " + service.allocationStrategy().name()
-                + "   ·   Tarife: başlayan her saat " + service.tariff().hourlyRate().toPlainString()
-                + " TL (en az 1 saat)");
         JLabel storage = new JLabel("Kayıt: " + storageDescription);
         storage.setFont(storage.getFont().deriveFont(Font.PLAIN, 11f));
         occupancy.setFont(occupancy.getFont().deriveFont(Font.BOLD, 14f));
         p.add(title);
-        p.add(info);
+        p.add(tariffInfo);
         p.add(storage);
         p.add(occupancy);
         return p;
@@ -180,6 +192,7 @@ public final class ParkingDeskPanel extends JPanel {
         JPanel column = new JPanel(new BorderLayout(0, 10));
         column.add(entry, BorderLayout.NORTH);
         column.add(exit, BorderLayout.CENTER);
+        column.add(settingsButton, BorderLayout.SOUTH);
         return column;
     }
 
@@ -197,6 +210,16 @@ public final class ParkingDeskPanel extends JPanel {
         p.add(msg, BorderLayout.NORTH);
         p.add(scroll, BorderLayout.CENTER);
         return p;
+    }
+
+    /** Ayarlar penceresi: kapanana kadar ana ekran beklenir; her değişiklikten sonra ana ekran yenilenir. */
+    private void openSettings() {
+        Window owner = javax.swing.SwingUtilities.getWindowAncestor(this);
+        JDialog dialog = new JDialog(owner, "SmartPark — Kat ve Tarife Ayarları", JDialog.ModalityType.APPLICATION_MODAL);
+        dialog.setContentPane(new SettingsPanel(service, this::refresh));
+        dialog.pack();
+        dialog.setLocationRelativeTo(owner);
+        dialog.setVisible(true);
     }
 
     // --- yardımcılar ---

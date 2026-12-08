@@ -1,5 +1,6 @@
 package com.smartpark.presentation.swing;
 
+import com.smartpark.TestServices;
 import com.smartpark.application.ParkingService;
 import com.smartpark.domain.HourlyTariff;
 import com.smartpark.domain.ParkingLot;
@@ -60,12 +61,12 @@ public final class ResponseTimeBenchmark {
 
         ParkingLot lot = DemoLayouts.standardLot();
         long t0 = System.nanoTime();
-        SqliteParkingSessionRepository repository = new SqliteParkingSessionRepository(db, lot); // şemayı kurar
+        SqliteParkingSessionRepository repository = new SqliteParkingSessionRepository(db); // şemayı kurar
         fillHistory(db, lot, history);
         long fillMs = (System.nanoTime() - t0) / 1_000_000;
 
         ManualClock clock = ManualClock.at("2026-12-15T09:00:00");
-        ParkingService service = new ParkingService(lot, repository, HourlyTariff.sample(), clock,
+        ParkingService service = TestServices.service(lot, repository, HourlyTariff.sample(), clock,
                 new SmallestFitStrategy());
         ParkingDeskPanel[] holder = new ParkingDeskPanel[1];
         String storage = "SQLite: " + db;

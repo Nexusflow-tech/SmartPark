@@ -2,6 +2,8 @@ package com.smartpark.bootstrap;
 
 import com.smartpark.application.ParkingService;
 import com.smartpark.application.ParkingSessionRepository;
+import com.smartpark.application.ParkingSettings;
+import com.smartpark.application.ParkingSettingsRepository;
 import com.smartpark.domain.HourlyTariff;
 import com.smartpark.domain.ParkingLot;
 import com.smartpark.domain.allocation.FirstFitStrategy;
@@ -9,8 +11,10 @@ import com.smartpark.domain.allocation.SlotAllocationStrategy;
 import com.smartpark.domain.allocation.SmallestFitStrategy;
 import com.smartpark.infrastructure.DemoLayouts;
 import com.smartpark.infrastructure.InMemoryParkingSessionRepository;
+import com.smartpark.infrastructure.InMemoryParkingSettingsRepository;
 import com.smartpark.infrastructure.ManualClock;
 import com.smartpark.infrastructure.SqliteParkingSessionRepository;
+import com.smartpark.infrastructure.SqliteParkingSettingsRepository;
 
 import java.nio.file.Path;
 import java.time.Clock;
@@ -26,6 +30,8 @@ import java.util.Optional;
  * verilir; geçerlilik {@link #build()} içinde tek yerde kontrol edilir.</p>
  *
  * <p>Varsayılanlar: standart demo yerleşimi, Smallest Fit, örnek tarife, sistem saati, <b>bellek içi</b> kayıt.
+ * Yerleşim ve tarife <b>başlangıç</b> değerleridir: kalıcı kayıtta dosyada ayar varsa (görevli değiştirmişse)
+ * dosyadaki ayarlar kullanılır.
  * Komut satırından kurulumda ({@link #fromArgs}) varsayılan kayıt yeri {@value #DEFAULT_DB_FILE} dosyasıdır.</p>
  */
 public final class SmartParkSetup {
@@ -120,16 +126,22 @@ public final class SmartParkSetup {
         ManualClock manual = demoStart == null ? null : new ManualClock(demoStart, ZONE);
         Clock clock = manual != null ? manual : Clock.systemDefaultZone();
 
+        ParkingSettings defaults = new ParkingSettings(layout, tariff);
+        ParkingSettingsRepository settings;
         ParkingSessionRepository repository;
         String storage;
         if (databaseFile == null) {
+            settings = new InMemoryParkingSettingsRepository(defaults);
             repository = new InMemoryParkingSessionRepository();
             storage = "Bellek (uygulama kapanınca kayıtlar silinir)";
         } else {
-            repository = new SqliteParkingSessionRepository(databaseFile, layout);
+            // Sıra önemli: ayarlar önce açılır; eski bir dosyada yerleşim tablosu oluşur ve oturum deposu
+            // eski kayıtların yer boyutlarını bu tablodan doldurur.
+            settings = new SqliteParkingSettingsRepository(databaseFile, defaults);
+            repository = new SqliteParkingSessionRepository(databaseFile);
             storage = "SQLite: " + databaseFile.toAbsolutePath().normalize();
         }
-        ParkingService service = new ParkingService(layout, repository, tariff, clock, strategy);
+        ParkingService service = new ParkingService(settings, repository, clock, strategy);
         return new SmartParkApp(service, Optional.ofNullable(manual), storage);
     }
 }

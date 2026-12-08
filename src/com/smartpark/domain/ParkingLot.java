@@ -1,12 +1,15 @@
 package com.smartpark.domain;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
- * Otoparkın sabit yerleşimi: katlar ve park yerleri. Çalışma sırasında değişmez.
+ * Otoparkın yerleşimi: katlar ve park yerleri. Değişmezdir (immutable); yerleşim değiştirildiğinde
+ * {@link #withFloor} / {@link #withoutFloor} yeni bir {@code ParkingLot} döndürür.
  * {@link #allSlots()} her zaman aynı "sabit liste sırasını" döndürür (önce kat, sonra yer sırası);
  * tahsis yöntemleri ve eşitlik durumları bu sıraya dayanır.
  */
@@ -31,6 +34,38 @@ public final class ParkingLot {
             }
         }
         this.allSlots = List.copyOf(slots);
+    }
+
+    /** Verilen numaralı kat. */
+    public Optional<ParkingFloor> floor(int number) {
+        return floors.stream().filter(f -> f.number() == number).findFirst();
+    }
+
+    /** Yeni bir kat için sıradaki numara (en büyük kat numarası + 1). */
+    public int nextFloorNumber() {
+        return floors.stream().mapToInt(ParkingFloor::number).max().orElse(0) + 1;
+    }
+
+    /** Aynı numaralı kat varsa onu değiştirir, yoksa ekler. Katlar numara sırasında tutulur. */
+    public ParkingLot withFloor(ParkingFloor floor) {
+        List<ParkingFloor> result = new ArrayList<>();
+        for (ParkingFloor f : floors) {
+            if (f.number() != floor.number()) {
+                result.add(f);
+            }
+        }
+        result.add(floor);
+        result.sort(Comparator.comparingInt(ParkingFloor::number));
+        return new ParkingLot(result);
+    }
+
+    /** Verilen katı çıkarır; diğer katların numaraları değişmez. Son kat çıkarılamaz. */
+    public ParkingLot withoutFloor(int number) {
+        List<ParkingFloor> result = new ArrayList<>(floors);
+        if (!result.removeIf(f -> f.number() == number)) {
+            throw new IllegalArgumentException("Kat " + number + " yok.");
+        }
+        return new ParkingLot(result); // boş kalırsa kurucu reddeder
     }
 
     public List<ParkingFloor> floors() {

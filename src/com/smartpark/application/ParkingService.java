@@ -34,24 +34,40 @@ import java.util.stream.Collectors;
  *
  * <p>Yerin doluluğu ayrı bir bayrakta tutulmaz: aktif oturumu olan yer doludur. Bu yüzden
  * oturum kapanınca yer kendiliğinden boşalır.</p>
+ *
+ * <p><b>Ayarlar:</b> Kat/yer yerleşimi ve tarife görevli tarafından değiştirilebilir. Kurallar:
+ * yeni kat her zaman eklenebilir; var olan bir kat yalnızca içinde araç yokken değiştirilir veya silinir
+ * (dolu bir yer hiçbir zaman kaybolmaz); yeni tarife yalnızca bundan sonra giren araçlara uygulanır,
+ * içerideki her araç girişteki tarifeyle öder. Değişiklik önce kaydedilir, sonra kullanılmaya başlanır.</p>
  */
 public class ParkingService {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
-    private final ParkingLot lot;
+    /** Görevli ekranından eklenebilecek en fazla kat sayısı. */
+    public static final int MAX_FLOORS = 20;
+
+    private final ParkingSettingsRepository settings;
     private final ParkingSessionRepository sessions;
-    private final HourlyTariff tariff;
     private final Clock clock;
     private final SlotAllocationStrategy allocation;
+    private ParkingLot lot;          // güncel yerleşim (değişince yeni nesne atanır)
+    private HourlyTariff tariff;     // yeni girişlere uygulanacak tarife
 
-    public ParkingService(ParkingLot lot, ParkingSessionRepository sessions, HourlyTariff tariff, Clock clock,
+    /**
+     * Ayarları {@code settings}'ten okur ve kayıtlı aktif araçların bu yerleşimde gerçekten var olan yerlerde
+     * olduğunu kontrol eder; değilse uygulama açılmadan anlaşılır bir hata verir.
+     */
+    public ParkingService(ParkingSettingsRepository settings, ParkingSessionRepository sessions, Clock clock,
                           SlotAllocationStrategy allocation) {
-        this.lot = lot;
+        this.settings = settings;
         this.sessions = sessions;
-        this.tariff = tariff;
         this.clock = clock;
         this.allocation = allocation;
+        ParkingSettings loaded = settings.load();
+        this.lot = loaded.lot();
+        this.tariff = loaded.tariff();
+        verifyActiveSessionsFit(lot);
     }
 
     /** Araç girişi: uygun boş yeri seçer ve oturum açar. */
@@ -71,7 +87,7 @@ public class ParkingService {
             throw new IllegalStateException(allocation.name() + " aday olmayan bir yer seçti: " + slot.id());
         }
 
-        ParkingSession session = ParkingSession.start(UUID.randomUUID().toString(), vehicle, slot, now());
+        ParkingSession session = ParkingSession.start(UUID.randomUUID().toString(), vehicle, slot, tariff, now());
         sessions.save(session);
         return new EntryResult(session);
     }
@@ -84,8 +100,9 @@ public class ParkingService {
 
         LocalDateTime exitTime = now();
         Duration parkedTime = Duration.between(active.entryTime(), exitTime);
-        long hours = tariff.billableHours(parkedTime);
-        BigDecimal fee = tariff.feeFor(parkedTime);
+        HourlyTariff entryTariff = active.tariff(); // içerideki araç girişteki tarifeyle öder
+        long hours = entryTariff.billableHours(parkedTime);
+        BigDecimal fee = entryTariff.feeFor(parkedTime);
 
         ParkingSession closed = active.close(exitTime, fee);
         sessions.save(closed);
@@ -125,12 +142,55 @@ public class ParkingService {
         return sessions.findAllActive();
     }
 
-    public ParkingLot lot() {
+    public synchronized ParkingLot lot() {
         return lot;
     }
 
-    public HourlyTariff tariff() {
+    /** Yeni girişlere uygulanacak güncel tarife. */
+    public synchronized HourlyTariff tariff() {
         return tariff;
+    }
+
+    // --- ayarlar ---
+
+    /** Tarifeyi değiştirir. Yalnızca bundan sonra giren araçlara uygulanır. */
+    public synchronized HourlyTariff changeTariff(BigDecimal entryFee, BigDecimal hourlyRate) {
+        HourlyTariff changed;
+        try {
+            changed = new HourlyTariff(entryFee, hourlyRate);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new ParkingException(Reason.INVALID_INPUT, e.getMessage());
+        }
+        settings.save(new ParkingSettings(lot, changed));
+        tariff = changed;
+        return changed;
+    }
+
+    /** Yeni kat ekler (numarası en büyük kat + 1). İçeride araç olsa da eklenebilir. */
+    public synchronized ParkingFloor addFloor(int small, int standard, int large) {
+        if (lot.floors().size() >= MAX_FLOORS) {
+            throw new ParkingException(Reason.LAYOUT_CHANGE_REJECTED, "En fazla " + MAX_FLOORS + " kat tanımlanabilir.");
+        }
+        ParkingFloor floor = newFloor(lot.nextFloorNumber(), small, standard, large);
+        applyLayout(lot.withFloor(floor));
+        return floor;
+    }
+
+    /** Bir katın yer sayılarını değiştirir. Yalnızca katta araç yokken yapılabilir. */
+    public synchronized ParkingFloor updateFloor(int number, int small, int standard, int large) {
+        requireEmptyFloor(number, "değiştirilebilir");
+        ParkingFloor floor = newFloor(number, small, standard, large);
+        applyLayout(lot.withFloor(floor));
+        return floor;
+    }
+
+    /** Bir katı kaldırır. Katta araç yoksa ve başka en az bir kat varsa yapılabilir; diğer katların numarası değişmez. */
+    public synchronized void removeFloor(int number) {
+        requireEmptyFloor(number, "silinebilir");
+        if (lot.floors().size() == 1) {
+            throw new ParkingException(Reason.LAYOUT_CHANGE_REJECTED, "Son kat silinemez; otoparkta en az bir kat olmalı.");
+        }
+        applyLayout(lot.withoutFloor(number));
     }
 
     public SlotAllocationStrategy allocationStrategy() {
@@ -138,6 +198,47 @@ public class ParkingService {
     }
 
     // --- yardımcılar ---
+
+    private ParkingFloor newFloor(int number, int small, int standard, int large) {
+        try {
+            return ParkingFloor.withCounts(number, small, standard, large);
+        } catch (IllegalArgumentException e) {
+            throw new ParkingException(Reason.INVALID_INPUT, e.getMessage());
+        }
+    }
+
+    private void requireEmptyFloor(int number, String action) {
+        if (lot.floor(number).isEmpty()) {
+            throw new ParkingException(Reason.LAYOUT_CHANGE_REJECTED, "Kat " + number + " yok.");
+        }
+        long parked = sessions.findAllActive().stream().filter(s -> s.slot().floorNumber() == number).count();
+        if (parked > 0) {
+            throw new ParkingException(Reason.LAYOUT_CHANGE_REJECTED, "Kat " + number + " boş değil (içeride "
+                    + parked + " araç var). Kat yalnızca boşken " + action + "; önce bu araçların çıkışını yapın.");
+        }
+    }
+
+    /** Önce kaydeder, sonra kullanır: kayıt başarısız olursa ekrandaki yerleşim değişmez. */
+    private void applyLayout(ParkingLot changed) {
+        verifyActiveSessionsFit(changed); // kurallar zaten engeller; bu son kontroldür
+        settings.save(new ParkingSettings(changed, tariff));
+        lot = changed;
+    }
+
+    private void verifyActiveSessionsFit(ParkingLot layout) {
+        Map<String, ParkingSlot> byId = new HashMap<>();
+        for (ParkingSlot slot : layout.allSlots()) {
+            byId.put(slot.id(), slot);
+        }
+        for (ParkingSession s : sessions.findAllActive()) {
+            ParkingSlot slot = byId.get(s.slot().id());
+            if (slot == null || slot.size() != s.slot().size()) {
+                throw new StorageException("Kayıtlı aktif araç " + s.vehicle().plate() + " " + s.slot().describe()
+                        + " yerinde görünüyor, ama bu yer otopark yerleşiminde yok. Veritabanı dosyasını kontrol edin.",
+                        null);
+            }
+        }
+    }
 
     private Set<String> occupiedSlotIds() {
         Set<String> ids = new HashSet<>();

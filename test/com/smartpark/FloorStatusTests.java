@@ -23,7 +23,7 @@ public final class FloorStatusTests {
         System.out.println("FloorStatusTests");
 
         test("kat görünümü sabit sırayla tüm yerleri ve plakaları verir", () -> {
-            ParkingService s = new ParkingService(DemoLayouts.standardLot(), new InMemoryParkingSessionRepository(),
+            ParkingService s = TestServices.service(DemoLayouts.standardLot(), new InMemoryParkingSessionRepository(),
                     HourlyTariff.sample(), ManualClock.at("2026-12-15T09:00:00"), new SmallestFitStrategy());
             s.checkIn("34ABC123", SMALL); // 1-01
             s.checkIn("06XYZ06", LARGE);  // 1-04
@@ -38,7 +38,7 @@ public final class FloorStatusTests {
         });
 
         test("kat görünümü ve doluluk raporu aynı sayıları verir", () -> {
-            ParkingService s = new ParkingService(DemoLayouts.standardLot(), new InMemoryParkingSessionRepository(),
+            ParkingService s = TestServices.service(DemoLayouts.standardLot(), new InMemoryParkingSessionRepository(),
                     HourlyTariff.sample(), ManualClock.at("2026-12-15T09:00:00"), new SmallestFitStrategy());
             s.checkIn("34ABC123", SMALL);
             s.checkIn("34ABC124", SMALL);

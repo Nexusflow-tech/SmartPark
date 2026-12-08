@@ -35,7 +35,7 @@ public final class SqlitePersistenceTests {
     /** Aynı dosyayı açan yeni bir servis = "uygulamayı kapatıp yeniden açmak". */
     private static ParkingService open(Path db, ManualClock clock) {
         ParkingLot lot = DemoLayouts.standardLot();
-        return new ParkingService(lot, new SqliteParkingSessionRepository(db, lot), HourlyTariff.sample(), clock,
+        return TestServices.service(lot, new SqliteParkingSessionRepository(db), HourlyTariff.sample(), clock,
                 new SmallestFitStrategy());
     }
 
@@ -78,7 +78,7 @@ public final class SqlitePersistenceTests {
             equal(new BigDecimal("50.00"), r.fee(), "ücret");
             ParkingService again = open(db, clock);
             equal(0, again.occupancy().totalOccupied(), "yer boşalmış");
-            ParkingSession saved = new SqliteParkingSessionRepository(db, DemoLayouts.standardLot())
+            ParkingSession saved = new SqliteParkingSessionRepository(db)
                     .findLatestByPlate("34ABC123").orElseThrow();
             equal(new BigDecimal("50.00"), saved.fee(), "kayıtlı ücret (BigDecimal, kayıpsız)");
             equal(LocalDateTime.parse("2026-12-15T10:01:00"), saved.exitTime(), "kayıtlı çıkış zamanı");
@@ -88,11 +88,11 @@ public final class SqlitePersistenceTests {
         test("veritabanı aynı yere ikinci aktif oturumu reddeder (servis atlansa bile)", () -> {
             Path db = TempDatabases.newFile();
             ParkingLot lot = DemoLayouts.standardLot();
-            SqliteParkingSessionRepository repo = new SqliteParkingSessionRepository(db, lot);
+            SqliteParkingSessionRepository repo = new SqliteParkingSessionRepository(db);
             LocalDateTime t = LocalDateTime.parse("2026-12-15T09:00:00");
-            repo.save(ParkingSession.start("a", new Vehicle("34AAA01", SMALL), lot.allSlots().get(0), t));
+            repo.save(ParkingSession.start("a", new Vehicle("34AAA01", SMALL), lot.allSlots().get(0), HourlyTariff.sample(), t));
             try {
-                repo.save(ParkingSession.start("b", new Vehicle("34BBB02", SMALL), lot.allSlots().get(0), t));
+                repo.save(ParkingSession.start("b", new Vehicle("34BBB02", SMALL), lot.allSlots().get(0), HourlyTariff.sample(), t));
                 throw new AssertionError("ikinci aktif oturum kabul edilmemeli");
             } catch (StorageException expected) {
                 equal(1, repo.findAllActive().size(), "tek aktif oturum");
@@ -102,11 +102,11 @@ public final class SqlitePersistenceTests {
         test("veritabanı aynı plakanın ikinci aktif oturumunu reddeder", () -> {
             Path db = TempDatabases.newFile();
             ParkingLot lot = DemoLayouts.standardLot();
-            SqliteParkingSessionRepository repo = new SqliteParkingSessionRepository(db, lot);
+            SqliteParkingSessionRepository repo = new SqliteParkingSessionRepository(db);
             LocalDateTime t = LocalDateTime.parse("2026-12-15T09:00:00");
-            repo.save(ParkingSession.start("a", new Vehicle("34AAA01", SMALL), lot.allSlots().get(0), t));
+            repo.save(ParkingSession.start("a", new Vehicle("34AAA01", SMALL), lot.allSlots().get(0), HourlyTariff.sample(), t));
             try {
-                repo.save(ParkingSession.start("b", new Vehicle("34AAA01", SMALL), lot.allSlots().get(1), t));
+                repo.save(ParkingSession.start("b", new Vehicle("34AAA01", SMALL), lot.allSlots().get(1), HourlyTariff.sample(), t));
                 throw new AssertionError("aynı plaka iki kez aktif olmamalı");
             } catch (StorageException expected) {
                 equal(1, repo.findAllActive().size(), "tek aktif oturum");
@@ -118,7 +118,8 @@ public final class SqlitePersistenceTests {
             ManualClock clock = ManualClock.at("2026-12-15T09:00:00");
             open(db, clock).checkIn("06XYZ06", LARGE); // Smallest Fit -> 1-04 (Büyük)
             try {
-                new SqliteParkingSessionRepository(db, DemoLayouts.strategyComparisonLot()); // 1-04 yok
+                TestServices.service(DemoLayouts.strategyComparisonLot(), // 1-04 yok
+                        new SqliteParkingSessionRepository(db), HourlyTariff.sample(), clock, new SmallestFitStrategy());
                 throw new AssertionError("hata bekleniyordu");
             } catch (StorageException expected) {
                 isTrue(expected.getMessage().contains("yerleşiminde yok"), expected.getMessage());

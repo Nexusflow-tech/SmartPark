@@ -3,34 +3,39 @@ package com.smartpark.domain;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
+import java.util.Objects;
 
 /**
- * Örnek saatlik tarife.
+ * Saatlik tarife: isteğe bağlı bir giriş ücreti + başlayan her saat için saatlik ücret.
  * <ul>
  *   <li>Kalış süresi önce tam dakikaya <b>aşağı</b> yuvarlanır (saniyeler dikkate alınmaz).</li>
  *   <li>Başlayan her saat tam ücretlendirilir (kısmi saat <b>yukarı</b> yuvarlanır).</li>
  *   <li>En az 1 saat ücretlendirilir.</li>
+ *   <li>Ücret = giriş ücreti + ücretlenen saat × saatlik ücret.</li>
  * </ul>
- * Örnek: 60 dk = 1 saat, 61 dk = 2 saat, 0 dk = 1 saat.
+ * Örnek (giriş 10,00 TL, saatlik 25,00 TL): 0 dk = 35,00 TL · 60 dk = 35,00 TL · 61 dk = 60,00 TL.
+ * Giriş ücreti 0 ise ücret yalnızca saatlerden oluşur.
+ *
+ * <p>Değişmezdir. Tarife değiştirildiğinde yeni bir nesne oluşur; her park oturumu girişteki tarifeyi saklar.</p>
  */
-public final class HourlyTariff {
+public record HourlyTariff(BigDecimal entryFee, BigDecimal hourlyRate) {
 
-    private final BigDecimal hourlyRate;
+    /** Görevlinin yanlışlıkla çok büyük bir tutar girmesine karşı üst sınır. */
+    public static final BigDecimal MAX_AMOUNT = new BigDecimal("100000.00");
 
-    public HourlyTariff(BigDecimal hourlyRate) {
-        if (hourlyRate == null || hourlyRate.signum() <= 0) {
-            throw new IllegalArgumentException("Saatlik ücret pozitif olmalıdır.");
-        }
-        this.hourlyRate = hourlyRate.setScale(2, RoundingMode.HALF_UP);
+    public HourlyTariff {
+        entryFee = money(entryFee, "Giriş ücreti", false);
+        hourlyRate = money(hourlyRate, "Saatlik ücret", true);
     }
 
-    /** Ders demosu için örnek tarife: başlayan her saat 25,00 TL. */
+    /** Giriş ücretsiz tarife. */
+    public HourlyTariff(BigDecimal hourlyRate) {
+        this(BigDecimal.ZERO, hourlyRate);
+    }
+
+    /** Ders demosu için örnek tarife: giriş ücreti yok, başlayan her saat 25,00 TL. */
     public static HourlyTariff sample() {
         return new HourlyTariff(new BigDecimal("25.00"));
-    }
-
-    public BigDecimal hourlyRate() {
-        return hourlyRate;
     }
 
     /** Ücretlendirilecek saat sayısı. */
@@ -44,6 +49,30 @@ public final class HourlyTariff {
     }
 
     public BigDecimal feeFor(Duration parkedTime) {
-        return hourlyRate.multiply(BigDecimal.valueOf(billableHours(parkedTime)));
+        return entryFee.add(hourlyRate.multiply(BigDecimal.valueOf(billableHours(parkedTime))));
+    }
+
+    public boolean hasEntryFee() {
+        return entryFee.signum() > 0;
+    }
+
+    /** Görevliye gösterilen açıklama, örn. "giriş 10.00 TL + başlayan her saat 25.00 TL (en az 1 saat)". */
+    public String describe() {
+        String hourly = "başlayan her saat " + hourlyRate.toPlainString() + " TL (en az 1 saat)";
+        return hasEntryFee() ? "giriş " + entryFee.toPlainString() + " TL + " + hourly : hourly;
+    }
+
+    private static BigDecimal money(BigDecimal value, String what, boolean mustBePositive) {
+        Objects.requireNonNull(value, what + " belirtilmelidir.");
+        if (mustBePositive ? value.signum() <= 0 : value.signum() < 0) {
+            throw new IllegalArgumentException(what + (mustBePositive ? " 0'dan büyük olmalıdır." : " negatif olamaz."));
+        }
+        if (value.stripTrailingZeros().scale() > 2) {
+            throw new IllegalArgumentException(what + " en fazla 2 ondalık basamak içerebilir (kuruş): " + value.toPlainString());
+        }
+        if (value.compareTo(MAX_AMOUNT) > 0) {
+            throw new IllegalArgumentException(what + " en fazla " + MAX_AMOUNT.toPlainString() + " TL olabilir.");
+        }
+        return value.setScale(2, RoundingMode.UNNECESSARY);
     }
 }
