@@ -30,9 +30,13 @@ public final class ConsoleApp {
             new StrategyComparisonDemo(System.out).run();
             return;
         }
-        SmartParkApp app = SmartParkSetup.fromArgs(args).build();
-        System.out.println("Kayıt yeri: " + app.storageDescription());
-        new ConsoleApp(app.service()).loop(new BufferedReader(new InputStreamReader(System.in)));
+        try (SmartParkApp app = SmartParkSetup.fromArgs(args).build()) {
+            System.out.println("Kayıt yeri: " + app.storageDescription());
+            new ConsoleApp(app.service()).loop(new BufferedReader(new InputStreamReader(System.in)));
+        } catch (StorageException e) {
+            System.err.println("SmartPark kayıt hatası. " + e.getMessage());
+            System.exit(1);
+        }
     }
 
     private final ParkingService service;

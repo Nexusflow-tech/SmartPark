@@ -9,7 +9,7 @@ Bu metin ezberlemek için değil, sırayı ve söylenecek ana fikri hatırlamak 
 ## Sunumdan önce (5 dk)
 
 1. Kalıcılık demosu için kullanılmamış bir dosya adı seçin (ör. `prova.db`).
-2. `build.ps1`'i bir kez çalıştırın → son satırlarda **99 başarılı, 0 başarısız** ve **2/2 kabul** görülmeli.
+2. `build.ps1`'i bir kez çalıştırın → son satırlarda **106 başarılı, 0 başarısız** ve **2/2 kabul** görülmeli.
 3. Açık bırakılacaklar: `README.md`, `docs/architecture/architecture.md` (GitHub'da açarsanız diyagramlar çizilir),
    `docs/quality/M10-response-time.md`, Eclipse veya bir terminal.
 4. Terminal kullanacaksanız yazı tipi Consolas olsun (eski konsolda Türkçe harfler boş görünür).
@@ -40,13 +40,13 @@ Performans ve güvenlik bilerek geri planda; tek kullanıcı, tek bilgisayar.
 3. Her katta 2 küçük, 6 standart ve 2 büyük yer var. Büyük boyutu seç ve sırasıyla B1, B2, B3, B4, B5, B6 gir.
    Katlar otomatik değişir. B7 için "uygun boş yer yok" mesajını ve boş yerlerin dökümünü göster.
 4. **+1 saat** → Kat 1 sekmesine geç → plandaki `34ABC123` aracına tıkla → Çıkış Yap → **200.00 TL**. Araç geri çıkıp sağa ilerler.
-5. **+15 dk** → Kat 1'de alt sıradaki B1'e tıkla ve çıkış yap. Araç orta yola geri çıkar. 75 dakika için toplam **275 TL**.
+5. **+15 dk** → Kat 1'de alt sıradaki B1 üzerinde bekle. Balondaki süre ve ücreti göster, ardından tıklayıp çıkış yap. Araç orta yola geri çıkar. 75 dakika için toplam **275 TL**.
    **Söyle:** "İlk saat 200 TL, ikinci saat 25 TL. Araç büyük olduğu için bir kez 50 TL ekliyoruz. Standart bir araç aynı yeri kullansaydı 225 TL öderdi."
 6. **Kat ve Tarife Ayarları…** → giriş 10, saatlik 30 → kaydet → 10 Küçük, 15 Standart, 5 Büyük → Yeni Kat Ekle →
    pencereyi kapat. 30 yerlik Kat 4 sekmesi görünür.
-7. Yeni bir araç gir, **+1 saat**, çıkar → **giriş 10.00 + 1 saat × 30.00 = 40.00 TL**.
+7. **Standart** boyutunu yeniden seç. Plaka alanına `06YENI` yazıp giriş yap, **+1 saat**, çıkar → **giriş 10.00 + 1 saat × 30.00 = 40.00 TL**.
    **Söyle:** "Tarifeden önce girmiş araç hâlâ eski fiyattan öder; her oturum girişteki tarifeyi saklıyor."
-8. Ayarlarda dolu Kat 1'i silmeyi dene → "Kat 1 boş değil".
+8. Kat 1’de kalan B2’nin balonunda eski tarifenin uygulandığını göster (135 dk, **300 TL**). Ayarlarda dolu Kat 1'i silmeyi dene → "Kat 1 boş değil".
 
 **Kalıcılık (30 sn):** PowerShell içinde `.\SmartPark.bat --db=prova.db` → iki araç gir → pencereyi kapat → aynı komutla yeniden aç → araçlar yerinde.
 
@@ -103,13 +103,15 @@ Hedef ilk ölçümde tuttu (giriş p95 19,4 ms), ama ölçüm bir sorun gösterd
 taradığını gördüm. Küçük bir kısmi indeksle süre geçmişten bağımsız hale geldi (10 yılda da ~11 ms).
 Her koşulu bir kez ölçtüğümü ve ekran çiziminin süreye dahil olmadığını raporda yazdım.
 
-**Göster:** `docs/quality/M10-response-time.md` (önce/sonra tablosu).
+**Göster** — `docs/quality/M10-response-time.md` §5 ve §7. Son 30 yerlik sürümde giriş p95
+16,00 ms, çıkış p95 14,40 ms. 400 ölçümde hata yok. Bu süreler düğme olayından bileşenlerin
+güncellenmesine kadar geçer. Araç manevrası ölçüme dahil değildir.
 
 ## 7. Kapanış (30 sn)
 
-**Söyle:** 99 otomatik kontrol; Swing testleri pencere açmadan çalışıyor. Temiz bir klasöre GitHub'dan indirip
-yalnızca README'deki adımlarla çalıştırma denendi. Bilinen sınırlamalar belgelerde yazılı:
-iki pencere aynı dosyayı aynı anda kullanırsa ayarlar birbirinin üzerine yazabilir; elektrik kesintisi denenmedi.
+**Söyle** — 106 otomatik kontrolümüz var. Giriş, çıkış, yeni tarife ve dolu katın silinememesi
+dahil bu gösteriyi pencere açmadan da test ediyoruz. Aynı yerel dosya ikinci kez açılırsa kurulum
+duruyor. Elektrik kesintisini ve diskin dolmasını denemedik.
 
 ---
 
@@ -125,4 +127,9 @@ iki pencere aynı dosyayı aynı anda kullanırsa ayarlar birbirinin üzerine ya
 | Neden JUnit yok? | Bağımlılıksız kalsın, Eclipse'te ve komut satırında ek kurulum gerekmesin diye küçük bir kontrol yardımcısı yazdım. Bedeli: JUnit'in raporlama ve IDE entegrasyonu yok. |
 | Neden mikroservis değil? | Tek kullanıcı, tek bağlam ve tek tutarlı adım var; bölmek koordinasyon ve ağ hataları getirirdi, karşılığında kazanç yoktu (ADR-0001). |
 | Ekranlar alan sınıflarını doğrudan kullanıyor, bu katman ihlali değil mi? | Bilinçli bir gevşetme: `VehicleSize` ve `ParkingException` değiştirilemez tipler; kopya sınıf yazmak kazanç getirmezdi. Belgede yazılı. |
-| M10'daki 10 ms nereden geliyor? | Tahminim her sorguda yeni bağlantı açılması ve diske yazma; ayrıca ölçmedim, hedefin çok altında olduğu için değiştirmedim. |
+| Neden ayarlarda 175 TL yazıyor? | Giriş 175 TL ve ilk saat 25 TL birlikte 200 TL eder. Sonraki her başlayan saat 25 TL. |
+| Büyük yere park eden standart araç fark öder mi? | Hayır. Fark aracın boyutuna bağlıdır ve girişte bir kez kaydedilir. |
+| Ekran güncellenemezse işlemi tekrarlar mısınız? | Kayıt başarılıysa tekrarlamayız. Uyarıyı kontrol eder ve kayıtlı planı yeniden açarız. |
+| p95 ne anlatıyor? | 200 giriş süresini küçükten büyüğe sıraladık. 190. değer 16,00 ms oldu. |
+| İki gişe istersek ne değişir? | Yerel kilit tek bilgisayar içindir. Ortak veri deposu ve işlemler arası tutarlılık tasarımı gerekir. |
+| İlk ölçümlerdeki yaklaşık 10 ms nereden geliyor? | Tahminim her sorguda yeni bağlantı açılması ve diske yazma; ayrıca ölçmedim, hedefin çok altında olduğu için değiştirmedim. |

@@ -32,7 +32,7 @@ import java.util.List;
  *
  * <p>Kullanım:
  * {@code java -cp out;lib\sqlite-jdbc-3.54.1.0.jar com.smartpark.presentation.swing.ResponseTimeBenchmark
- * --history=36500 --db=<dosya> [--csv=<dosya>] [--label=<ad>]}</p>
+ * --history=36500 [--db=<yeni-dosya>] [--csv=<dosya>] [--label=<ad>]}</p>
  */
 public final class ResponseTimeBenchmark {
 
@@ -56,17 +56,19 @@ public final class ResponseTimeBenchmark {
         }
         if (db == null) {
             db = Files.createTempFile("smartpark-bench-", ".db");
+            db.toFile().deleteOnExit();
+        } else {
+            Files.createFile(db); // Mevcut bir dosyayı asla değiştirme.
         }
-        Files.deleteIfExists(db);
 
-        ParkingLot lot = DemoLayouts.standardLot();
+        ParkingLot lot = DemoLayouts.threeFloorLot();
         long t0 = System.nanoTime();
         SqliteParkingSessionRepository repository = new SqliteParkingSessionRepository(db); // şemayı kurar
         fillHistory(db, lot, history);
         long fillMs = (System.nanoTime() - t0) / 1_000_000;
 
         ManualClock clock = ManualClock.at("2026-12-15T09:00:00");
-        ParkingService service = TestServices.service(lot, repository, HourlyTariff.sample(), clock,
+        ParkingService service = TestServices.service(lot, repository, HourlyTariff.parkingDefault(), clock,
                 new SmallestFitStrategy());
         ParkingDeskPanel[] holder = new ParkingDeskPanel[1];
         String storage = "SQLite: " + db;
@@ -116,7 +118,7 @@ public final class ResponseTimeBenchmark {
 
         if (csv != null) {
             Files.createDirectories(csv.toAbsolutePath().getParent());
-            try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(csv))) {
+            try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(csv, java.nio.file.StandardOpenOption.CREATE_NEW))) {
                 csvLines.forEach(w::println);
             }
             System.out.println("Ham veriler: " + csv);

@@ -4,11 +4,16 @@ Software Design and Architecture dönem projesi · Son teslim: **18 Aralık 2026
 
 **Sunum günü 21 Aralık 2026 Pazartesi.** Demo saati tekrarlanabilirlik için 15 Aralık'tan başlar.
 
-> **Durum (saat kontrolü eklenmiş sürüm):** Konsol çekirdeği, iki tahsis stratejisi, Swing görevli ekranı ve SQLite kalıcı
+> **Durum (sunum sürümü):** Konsol çekirdeği, iki tahsis stratejisi, Swing görevli ekranı ve SQLite kalıcı
 > kaydı çalışıyor; katlar, kat başına yer sayıları ve tarife (giriş ücreti dahil) görevli ekranından ayarlanıyor.
-> 99/99 kontrol geçiyor. M10 ölçüldü; mimari belge, ADR ve diyagramlar yazıldı.
+> 106/106 kontrol geçiyor. M10 ölçüldü; mimari belge, ADR ve diyagramlar yazıldı.
 > Önceki sürümle (`a756c2f`) temiz kurulum testi tekrarlandı ve geçti ([kayıt](docs/evidence/clean-install.md)).
-> Sunum metni: [docs/presentation/sunum-metni.md](docs/presentation/sunum-metni.md). Bu bilgisayarda yapılamayan tek kontrol: Eclipse'e içe aktarma.
+> Sunum metni: [docs/presentation/sunum-metni.md](docs/presentation/sunum-metni.md). Eclipse içe aktarımı ve fiziksel projeksiyon denenmedi.
+
+**Sunum için** `SmartPark-Sunum.bat` dosyasını açın. Araç üzerinde bekleyerek giriş saatini, süreyi ve
+anlık ücreti görebilirsiniz. Tutar çıkışta yeniden hesaplanır. Kısa ekranlarda kompakt düzen otomatik
+açılır. [1024 × 640 sunum görünümü](docs/images/swing-compact.png) ve
+[son ölçüm](docs/quality/M10-response-time.md) belgelenmiştir.
 
 ![Swing görevli ekranı](docs/images/swing-desk.png)
 
@@ -172,6 +177,7 @@ uygunluk, ücret). Paketler teknik katmanlardır, ayrı bounded context değildi
 
 ## 3. Çalıştırma
 
+Windows başlatıcısı önce `JAVA_HOME` dizinine, ardından kayıtlı Oracle JDK sürümlerine, son olarak PATH’e bakar.
 Gereken: JDK 21 veya üstü (geliştirme makinesinde Temurin 25 kullanıldı; kod Java 21 seviyesinde derlenir).
 GitHub'dan yeni bir klasöre indirip bu adımlarla çalıştırma denendi: [docs/evidence/clean-install.md](docs/evidence/clean-install.md).
 Tek harici kütüphane SQLite sürücüsüdür ve `lib/` klasöründe depoyla birlikte gelir (indirme gerekmez).
@@ -179,6 +185,9 @@ Tek harici kütüphane SQLite sürücüsüdür ve `lib/` klasöründe depoyla bi
 ### En kolay yol: çift tıklama (Windows)
 - **`SmartPark.bat`** → görevli ekranı açılır; kayıtlar bu klasördeki `smartpark.db` dosyasında saklanır.
 - **`SmartPark-Sunum.bat`** → sunum modu (`--demo`): saat 15.12.2026 09:00, +15 dk / +1 saat düğmeleri, kayıt kalıcı değil.
+
+Kalıcı modda aynı yerel veritabanını ikinci bir SmartPark açamaz. Yanındaki `.lock` dosyası
+kapanıştan sonra kalabilir. Dosyanın varlığı tek başına kilit anlamına gelmez.
 
 İlk açılışta `out/` klasörü yoksa program önce `build.ps1` ile derlenir ve testler çalışır (bir kez, yaklaşık
 yarım dakika). Kod değiştirildiyse önce `build.ps1`'i yeniden çalıştırın; kısayol eski derlemeyi açar.
@@ -226,7 +235,7 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
 
 ## 4. Demo sırası (sunum için)
 
-1. `AllTests` → **99 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
+1. `AllTests` → **106 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
 2. **Swing, `--demo`** (saat 15.12.2026 09:00):
    `34ABC123` Standart → *Kat 1 / Yer 03*, planda araç ve plaka görünür, doluluk 1/30 →
    aynı plakayı tekrar gir → kırmızı hata mesajı →
@@ -261,7 +270,7 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
 | M7 Dağıtım kararı | **Tamam** | Tek uygulama + yerel SQLite; kararı ne değiştirir: [architecture.md §6](docs/architecture/architecture.md) |
 | M8 Resilience | Uygulanmadı (gerekçeli) | Ağ çağrısı yok; mevcut arıza durumları ve denenmeyenler: [architecture.md §7](docs/architecture/architecture.md) |
 | M9 ADR | **Tamam** | [ADR-0001: tek bağlamlı katmanlı monolit](docs/architecture/adr/0001-katmanli-monolit.md) |
-| M10 Ölçülebilir senaryo | **Tamam** | [docs/quality/M10-response-time.md](docs/quality/M10-response-time.md): hedef (p95 ≤ 100 ms) ölçümden önce commit'lendi; önce 19,4 ms, indeks refactor'ı sonrası 11,3 ms; geçmişe bağlı büyüme giderildi |
+| M10 Ölçülebilir senaryo | **Tamam** | [docs/quality/M10-response-time.md](docs/quality/M10-response-time.md): hedef (p95 ≤ 100 ms) ölçümden önce commit'lendi; önce 19,4 ms, indeks refactor'ı sonrası 11,3 ms; 30 yerlik sürümde giriş p95 16,00 ms, çıkış p95 14,40 ms |
 
 ---
 

@@ -31,7 +31,12 @@ public final class SwingSnapshot {
         p.exitPlate.setText("34ABC123");
         p.exitButton.doClick();
 
-        p.setSize(p.getPreferredSize());
+        if (args.length >= 3) {
+            p.addClock(new DemoClockBar(SwingDeskTests.clockForSnapshot()));
+            p.setSize(Integer.parseInt(args[1]), Integer.parseInt(args[2]));
+        } else {
+            p.setSize(p.getPreferredSize());
+        }
         layout(p);
         BufferedImage image = new BufferedImage(p.getWidth(), p.getHeight(), BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
@@ -49,7 +54,7 @@ public final class SwingSnapshot {
         p.entryButton.doClick();
     }
 
-    private static void layout(Component c) {
+    static void layout(Component c) {
         if (c instanceof Container container) {
             container.doLayout();
             for (Component child : container.getComponents()) {

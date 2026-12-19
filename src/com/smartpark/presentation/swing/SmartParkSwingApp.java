@@ -35,6 +35,7 @@ public final class SmartParkSwingApp {
             System.exit(1);
             return;
         }
+        Runtime.getRuntime().addShutdownHook(new Thread(app::close, "SmartPark-close"));
         SmartParkApp ready = app;
         SwingUtilities.invokeLater(() -> {
             JFrame frame = new JFrame("SmartPark — Görevli Ekranı");

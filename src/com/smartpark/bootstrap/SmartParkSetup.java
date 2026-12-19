@@ -20,6 +20,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import com.smartpark.infrastructure.DatabaseLease;
 import java.util.Optional;
 
 /**
@@ -29,7 +30,7 @@ import java.util.Optional;
  * (yerleşim, strateji, tarife, saat, kayıt yeri) ve bazı birleşimler geçersiz. Seçenekler adıyla
  * verilir; geçerlilik {@link #build()} içinde tek yerde kontrol edilir.</p>
  *
- * <p>Varsayılanlar: standart demo yerleşimi, Smallest Fit, örnek tarife, sistem saati, <b>bellek içi</b> kayıt.
+ * <p>Varsayılanlar: üç katta 30 yer, Smallest Fit, otopark tarifesi, sistem saati, <b>bellek içi</b> kayıt.
  * Yerleşim ve tarife <b>başlangıç</b> değerleridir: kalıcı kayıtta dosyada ayar varsa (görevli değiştirmişse)
  * dosyadaki ayarlar kullanılır.
  * Komut satırından kurulumda ({@link #fromArgs}) varsayılan kayıt yeri {@value #DEFAULT_DB_FILE} dosyasıdır.</p>
@@ -123,6 +124,16 @@ public final class SmartParkSetup {
                     + "geriye döner ve kayıtlı oturumlarda çıkış, girişten önce görünebilir. "
                     + "Demo için bellek içi kayıt kullanın.");
         }
+        var lease = Optional.ofNullable(databaseFile).map(DatabaseLease::acquire);
+        try {
+            return assemble(lease);
+        } catch (RuntimeException | Error ex) {
+            lease.ifPresent(DatabaseLease::close);
+            throw ex;
+        }
+    }
+
+    private SmartParkApp assemble(Optional<DatabaseLease> lease) {
         ManualClock manual = demoStart == null ? null : new ManualClock(demoStart, ZONE);
         Clock clock = manual != null ? manual : Clock.systemDefaultZone();
 
@@ -142,6 +153,6 @@ public final class SmartParkSetup {
             storage = "SQLite: " + databaseFile.toAbsolutePath().normalize();
         }
         ParkingService service = new ParkingService(settings, repository, clock, strategy);
-        return new SmartParkApp(service, Optional.ofNullable(manual), storage);
+        return new SmartParkApp(service, Optional.ofNullable(manual), storage, lease);
     }
 }

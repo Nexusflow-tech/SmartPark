@@ -11,7 +11,6 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.File;
-import java.math.BigDecimal;
 import java.time.Duration;
 
 /**
@@ -27,7 +26,6 @@ public final class SettingsSnapshot {
         ParkingDeskPanel desk = SwingDeskTests.newPanel();
         ParkingService service = deskService(desk);
         enter(desk, "34ABC123", VehicleSize.STANDARD);
-        service.changeTariff(new BigDecimal("10.00"), new BigDecimal("30.00"));
         enter(desk, "06XYZ06", VehicleSize.LARGE);
         enter(desk, "35KLM35", VehicleSize.SMALL);
         desk.refresh();

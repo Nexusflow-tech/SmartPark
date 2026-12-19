@@ -155,7 +155,11 @@ final class ParkingPlan {
         shell.curveTo(23, 52, 8, 54, 4, 46);
         shell.curveTo(0, 41, 0, 15, 4, 10);
         shell.closePath();
-        a.setColor(new Color(0,0,0,60));
+        // Tekerleklerin altında dar, dışa doğru yumuşayan temas gölgesi.
+        a.setPaint(new RadialGradientPaint(60, 29, 68, new float[]{0f, .75f, 1f},
+                new Color[]{new Color(0,0,0,110), new Color(0,0,0,65), new Color(0,0,0,0)}));
+        a.fillOval(-6, -4, 134, 66);
+        a.setColor(new Color(0,0,0,40));
         for (int blur = 7; blur >= 1; blur -= 2) {
             a.fillRoundRect(1-blur/2, 6-blur/2, 118+blur, 48+blur, 20, 20);
         }
@@ -230,6 +234,23 @@ final class ParkingPlan {
             a.drawLine(22, 11, 74, 11);
             a.drawLine(22, 45, 74, 45);
         }
+        // Panoramik cam, metal tavan rayları ve hatchback spoyleri.
+        if (size == VehicleSize.LARGE) {
+            a.setPaint(new GradientPaint(28, 17, GLASS, 54, 40, new Color(0x658FA3)));
+            a.fillRoundRect(29, 16, 17, 24, 5, 5);
+            a.setColor(PAINT);
+            a.drawLine(25, 11, 70, 11);
+            a.drawLine(25, 45, 70, 45);
+        } else if (size == VehicleSize.SMALL) {
+            a.setColor(edge);
+            a.fillRoundRect(7, 10, 6, 36, 4, 4);
+            a.setColor(body.brighter());
+            a.fillRoundRect(8, 11, 3, 34, 3, 3);
+        }
+        a.setColor(new Color(205, 242, 255, 105));
+        a.fillPolygon(new int[]{76,81,89,85}, new int[]{15,15,39,39}, 4);
+        a.setColor(new Color(0xFF5C56));
+        a.fillRoundRect(back + 8, 22, 2, 12, 2, 2);
         a.setColor(GLASS);
         a.fillRoundRect(115,21,4,14,3,3);
         a.setColor(PAINT);

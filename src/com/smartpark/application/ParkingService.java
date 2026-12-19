@@ -107,7 +107,7 @@ public class ParkingService {
         }
         HourlyTariff entryTariff = active.tariff(); // içerideki araç girişteki tarifeyle öder
         long hours = entryTariff.billableHours(parkedTime);
-        BigDecimal fee = entryTariff.feeFor(parkedTime).add(active.surcharge());
+        BigDecimal fee = active.feeFor(parkedTime);
 
         ParkingSession closed = active.close(exitTime, fee);
         sessions.save(closed);
@@ -253,7 +253,7 @@ public class ParkingService {
         return ids;
     }
 
-    private LocalDateTime now() {
+    public LocalDateTime now() {
         return LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     }
 

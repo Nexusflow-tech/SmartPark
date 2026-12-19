@@ -33,6 +33,11 @@ public record ParkingSession(String id, Vehicle vehicle, ParkingSlot slot, Hourl
         return new ParkingSession(id, vehicle, slot, tariff, entryTime, null, null, tariff.surchargeFor(vehicle.size()));
     }
 
+    /** Girişte sabitlenen fiyatlarla hem önizleme hem de kesin çıkış tutarı. */
+    public BigDecimal feeFor(java.time.Duration elapsed) {
+        return tariff.feeFor(elapsed).add(surcharge);
+    }
+
     public boolean isActive() {
         return exitTime == null;
     }

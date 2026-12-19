@@ -260,6 +260,7 @@ public final class SettingsTests {
             equal(tl("0.00"), previous.surcharge(), "önceki büyük araç kaydı değişmez");
             equal(1, app.service().occupancy().totalOccupied(), "aktif eski kayıt");
             equal(8, app.service().occupancy().totalCapacity(), "o zamanki yerleşim");
+            app.close();
 
             ManualClock clock = ManualClock.at("2026-12-15T10:01:00");
             ParkingService s = sqlite(db, clock);

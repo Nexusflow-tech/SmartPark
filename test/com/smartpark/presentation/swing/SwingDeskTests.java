@@ -59,6 +59,121 @@ public final class SwingDeskTests {
     public static void run() {
         System.out.println("SwingDeskTests (headless)");
 
+        test("kayıt başarılı, sonraki okuma hatalıysa görevliye tekrar giriş önerilmez", () -> {
+            var repo = new InMemoryParkingSessionRepository() {
+                @Override public java.util.List<com.smartpark.domain.ParkingSession> findAllActive() {
+                    var active = super.findAllActive();
+                    if (!active.isEmpty()) throw new com.smartpark.application.StorageException("okuma", null);
+                    return active;
+                }
+            };
+            var desk = new ParkingDeskPanel(TestServices.service(DemoLayouts.threeFloorLot(), repo,
+                    HourlyTariff.parkingDefault(), ManualClock.at("2026-12-15T09:00:00"), new SmallestFitStrategy()));
+            desk.entryPlate.setText("34TEST");
+            desk.onEntry();
+            isTrue(text(desk.message).contains("kaydedildi"), text(desk.message));
+            isTrue(repo.findLatestByPlate("34TEST").isPresent(), "araç kayıtlı");
+        });
+
+        test("ölçüm aracı mevcut dosyanın üzerine yazmaz", () -> {
+            var path = com.smartpark.TempDatabases.newFile();
+            java.nio.file.Files.writeString(path, "koru");
+            try {
+                ResponseTimeBenchmark.main(new String[]{"--db=" + path});
+                throw new AssertionError("mevcut dosya reddedilmeliydi");
+            } catch (java.nio.file.FileAlreadyExistsException expected) {
+                equal("koru", java.nio.file.Files.readString(path), "içerik");
+            }
+        });
+
+        test("sunum boyutunda iki sıra, işlem sonucu ve çıkış düğmesi görünür", () -> {
+            var desk = newPanel();
+            desk.addClock(new DemoClockBar(clock));
+            for (int height : new int[]{640, 796, 680}) {
+                desk.setSize(1024, height);
+                SwingSnapshot.layout(desk);
+                for (var item : java.util.List.of(desk.floorMap.tileFor("1-01"), desk.floorMap.tileFor("1-10"),
+                        desk.exitButton, desk.message)) {
+                    var bounds = javax.swing.SwingUtilities.convertRectangle(item.getParent(), item.getBounds(), desk);
+                    isTrue(bounds.height > 0 && desk.getBounds().contains(bounds), bounds.toString());
+                    isTrue(item.getVisibleRect().height == bounds.height, "görünürlük " + bounds);
+                }
+            }
+        });
+
+        test("balon geçen süreyi ve girişteki büyük araç tarifesini gösterir", () -> {
+            var desk = newPanel();
+            desk.entrySize.setSelectedItem(VehicleSize.LARGE);
+            desk.entryPlate.setText("34BUS");
+            desk.onEntry();
+            var bay = desk.floorMap.tileFor("1-09");
+            isTrue(bay.getToolTipText(null).contains("250.00 TL"), "ilk saat");
+            clock.advance(Duration.ofMinutes(75));
+            String hint = bay.getToolTipText(null);
+            isTrue(hint.contains("1 sa 15 dk") && hint.contains("275.00 TL"), hint);
+        });
+
+        test("sunum provası 200, 275 ve 40 TL ile dolu kat korumasını doğrular", () -> {
+            var manual = ManualClock.at("2026-12-15T09:00:00");
+            var service = TestServices.service(DemoLayouts.threeFloorLot(), new InMemoryParkingSessionRepository(),
+                    HourlyTariff.parkingDefault(), manual, new SmallestFitStrategy());
+            var desk = new ParkingDeskPanel(service);
+            desk.entryPlate.setText("34ABC123");
+            desk.onEntry();
+            desk.entryPlate.setText("34ABC123");
+            desk.onEntry();
+            isTrue(text(desk.message).contains("zaten"), text(desk.message));
+            desk.entrySize.setSelectedItem(VehicleSize.LARGE);
+            for (int i = 1; i <= 7; i++) {
+                desk.entryPlate.setText("B" + i);
+                desk.onEntry();
+            }
+            equal(7, service.occupancy().totalOccupied(), "yedinci büyük araç reddedilir");
+            manual.advance(Duration.ofHours(1));
+            desk.floorMap.selectFloor(1);
+            desk.exitPlate.setText("34ABC123");
+            desk.onExit();
+            isTrue(text(desk.message).contains("200.00 TL"), text(desk.message));
+            manual.advance(Duration.ofMinutes(15));
+            desk.exitPlate.setText("B1");
+            desk.onExit();
+            isTrue(text(desk.message).contains("275.00 TL"), text(desk.message));
+            var settings = new SettingsPanel(service, desk::refresh);
+            settings.entryFee.setText("10");
+            settings.hourlyRate.setText("30");
+            settings.onSaveTariff();
+            settings.small.setValue(10);
+            settings.standard.setValue(15);
+            settings.large.setValue(5);
+            settings.onAddFloor();
+            equal(60, service.occupancy().totalCapacity(), "yeni kat");
+            desk.entrySize.setSelectedItem(VehicleSize.STANDARD);
+            desk.entryPlate.setText("06YENI");
+            desk.onEntry();
+            manual.advance(Duration.ofHours(1));
+            desk.exitPlate.setText("06YENI");
+            desk.onExit();
+            isTrue(text(desk.message).contains("40.00 TL"), text(desk.message));
+            desk.floorMap.selectFloor(1);
+            String previous = desk.floorMap.tileFor("1-10").getToolTipText(null);
+            isTrue(previous.contains("B2") && previous.contains("300.00 TL"), previous);
+            settings.selectFloor(1);
+            settings.onRemoveFloor();
+            isTrue(text(settings.message).contains("boş değil"), text(settings.message));
+        });
+
+        test("ayar kaydından sonra ana ekran okunamazsa başarı bilgisi korunur", () -> {
+            var service = TestServices.service(DemoLayouts.threeFloorLot(), new InMemoryParkingSessionRepository(),
+                    HourlyTariff.parkingDefault(), ManualClock.at("2026-12-15T09:00:00"), new SmallestFitStrategy());
+            var settings = new SettingsPanel(service, () -> {
+                throw new com.smartpark.application.StorageException("okuma", null);
+            });
+            settings.hourlyRate.setText("30");
+            settings.onSaveTariff();
+            equal("30.00", service.tariff().hourlyRate().toPlainString(), "kayıt");
+            isTrue(text(settings.message).contains("kaydedildi"), text(settings.message));
+        });
+
         test("araç soldan yaklaşır, yerine döner, geri çıkar ve sağdan ayrılır", () -> {
             for (int x : new int[]{90, 270, 450, 630, 810}) {
                 var in = new ParkingMotion.Route(x, 180, 330, 900, true, false);

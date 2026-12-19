@@ -2,7 +2,7 @@ package com.smartpark.presentation.swing;
 
 import com.smartpark.application.EntryResult;
 import com.smartpark.application.ExitResult;
-import com.smartpark.application.OccupancyReport;
+import com.smartpark.application.FloorStatus;
 import com.smartpark.application.ParkingService;
 import com.smartpark.application.StorageException;
 import com.smartpark.domain.HourlyTariff;
@@ -50,7 +50,7 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
     public ParkingDeskPanel(ParkingService service, String storageDescription) {
         this.service = service;
         this.storageDescription = storageDescription;
-        this.floorMap = new FloorMapPanel(plate -> {
+        this.floorMap = new FloorMapPanel(service::now, plate -> {
             exitPlate.setText(plate);
             exitPlate.requestFocusInWindow();
         });
@@ -58,7 +58,7 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
         setLayout(new BorderLayout());
         setBackground(BG);
         add(header(), BorderLayout.NORTH);
-        JPanel body = panel(new BorderLayout(16, 14));
+        body = panel(new BorderLayout(16, 14));
         body.setBorder(new EmptyBorder(16, 22, 9, 22));
         body.add(summary(), BorderLayout.NORTH);
         body.add(forms(), BorderLayout.WEST);
@@ -76,13 +76,59 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
         refresh();
     }
 
+    private final JPanel body;
+    private final JLabel mapHeading = heading("Kat görünümü", Symbol.LAYERS);
+    private final JLabel time = label("", 15, WHITE, true);
+    private final JLabel amount = label("", 20, GREEN, true);
+    private final Timer ticker = new Timer(1000, e -> updateTime());
+    private final java.util.Map<JPanel, Integer> padding = new java.util.LinkedHashMap<>();
+    private boolean compact;
+
+    private JPanel adaptiveCard(BorderLayout layout, int pad) {
+        JPanel p = card(layout, pad);
+        padding.put(p, pad);
+        return p;
+    }
+
+    @Override public void doLayout() {
+        boolean small = getHeight() < 790;
+        if (small != compact) {
+            compact = small;
+            padding.forEach((p, normal) -> {
+                int pad = small ? 6 : normal;
+                p.setBorder(new EmptyBorder(pad, pad, pad, pad));
+                if (normal == 17) ((BorderLayout) p.getLayout()).setVgap(small ? 4 : 12);
+            });
+            mapHeading.getParent().setVisible(!small);
+            ((JPanel) tools.getParent()).setBorder(new EmptyBorder(small ? 5 : 13, 18, small ? 5 : 13, 8));
+            body.setBorder(small ? new EmptyBorder(7, 10, 4, 10) : new EmptyBorder(16, 22, 9, 22));
+            ((BorderLayout) body.getLayout()).setVgap(small ? 7 : 14);
+        }
+        super.doLayout();
+    }
+
+    private void updateTime() {
+        time.setText(service.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy   HH:mm:ss")));
+    }
+
+    @Override public void addNotify() {
+        super.addNotify();
+        updateTime();
+        if (time.isVisible()) ticker.start();
+    }
+
+    @Override public void removeNotify() {
+        ticker.stop();
+        super.removeNotify();
+    }
+
     public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
     public int getScrollableUnitIncrement(Rectangle r, int orientation, int direction) { return 24; }
     public int getScrollableBlockIncrement(Rectangle r, int orientation, int direction) {
         return orientation == SwingConstants.VERTICAL ? r.height : r.width;
     }
-    public boolean getScrollableTracksViewportWidth() { return getParent() != null && getParent().getWidth() >= 1020; }
-    public boolean getScrollableTracksViewportHeight() { return getParent() != null && getParent().getHeight() >= 796; }
+    public boolean getScrollableTracksViewportWidth() { return getParent() != null && getParent().getWidth() >= 1000; }
+    public boolean getScrollableTracksViewportHeight() { return getParent() != null && getParent().getHeight() >= 640; }
 
     // --- olaylar ---
 
@@ -93,8 +139,7 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
             log(HHMM.format(r.session().entryTime()) + "  GİRİŞ  " + r.session().vehicle().plate()
                     + " → " + r.slot().id());
             entryPlate.setText("");
-            refresh();
-            floorMap.animate(r.session());
+            refreshAfterSave(r.session());
         } catch (ParkingException e) {
             showError(e.getMessage());
             entryPlate.selectAll();
@@ -117,11 +162,11 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
                     + "   |   süre " + duration(r.parkedTime()) + ", " + r.billedHours() + " saat · "
                     + (extra.isEmpty() ? "" : "İlk saat " + t.firstHour().toPlainString() + " TL" + extra + " = ")
                     + r.fee().toPlainString() + " TL");
+            amount.setText("Toplam   " + r.fee().toPlainString() + " TL");
             log(HHMM.format(r.session().exitTime()) + "  ÇIKIŞ  " + r.session().vehicle().plate()
                     + " ← " + r.session().slot().id() + "  " + r.fee().toPlainString() + " TL");
             exitPlate.setText("");
-            refresh();
-            floorMap.animate(r.session());
+            refreshAfterSave(r.session());
         } catch (ParkingException e) {
             showError(e.getMessage());
             exitPlate.selectAll();
@@ -131,11 +176,23 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
         exitPlate.requestFocusInWindow();
     }
 
+    private void refreshAfterSave(com.smartpark.domain.ParkingSession session) {
+        try {
+            refresh();
+            floorMap.animate(session);
+        } catch (StorageException e) {
+            resultTitle.setIcon(new Glyph(Symbol.ALERT, RED, 21));
+            message.setForeground(ERROR_COLOR);
+            message.setText(html("İşlem kaydedildi. Ekran yenilenemedi. İşlemi tekrarlamayın. " + e.getMessage()));
+        }
+    }
+
     /** Doluluk ve kat görünümünü servisteki güncel durumdan yeniden çizer. */
     void refresh() {
-        OccupancyReport report = service.occupancy();
-        int total = report.totalCapacity();
-        int busy = report.totalOccupied();
+        updateTime();
+        var floors = service.floorStatus();
+        int total = floors.stream().mapToInt(FloorStatus::capacity).sum();
+        int busy = floors.stream().mapToInt(FloorStatus::occupied).sum();
         capacity.setText(String.valueOf(total));
         available.setText(String.valueOf(total - busy));
         taken.setText(String.valueOf(busy));
@@ -146,7 +203,7 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
         tariffInfo.setText(service.allocationStrategy().name() + "     •     "
                 + service.tariff().priceSummary());
         tariffInfo.setToolTipText(tariffInfo.getText());
-        floorMap.show(service.floorStatus());
+        floorMap.show(floors);
     }
 
     // --- yerleşim ---
@@ -162,6 +219,8 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
     private final JLabel emptyLog = label("Henüz işlem yapılmadı.", 13, MUTED, false);
 
     void addClock(DemoClockBar bar) {
+        ticker.stop();
+        time.setVisible(false);
         tools.add(bar, 0);
     }
 
@@ -174,13 +233,15 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
         logo.setIconTextGap(9);
         bar.add(logo, BorderLayout.WEST);
         settingsButton.setIcon(new Glyph(Symbol.SETTINGS, WHITE, 18));
+        updateTime();
+        tools.add(time);
         tools.add(settingsButton);
         bar.add(tools, BorderLayout.EAST);
         return bar;
     }
 
     private JPanel metric(String title, JLabel value, Symbol symbol, Color color, int tint) {
-        JPanel p = card(new BorderLayout(14, 0), 12);
+        JPanel p = adaptiveCard(new BorderLayout(14, 0), 12);
         JPanel icon = panel(new GridBagLayout());
         icon.setPreferredSize(new Dimension(55, 50));
         JLabel badge = new JLabel(new Glyph(symbol, color, 25)) {
@@ -219,9 +280,9 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
     }
 
     private JPanel map() {
-        JPanel p = card(new BorderLayout(0, 4), 17);
+        JPanel p = adaptiveCard(new BorderLayout(0, 12), 17);
         JPanel head = panel(new BorderLayout());
-        head.add(heading("Kat görünümü", Symbol.LAYERS), BorderLayout.WEST);
+        head.add(mapHeading, BorderLayout.WEST);
         occupancy.setForeground(MUTED);
         occupancy.setFont(font(13, true));
         head.add(occupancy, BorderLayout.EAST);
@@ -289,16 +350,16 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
     }
 
     private JPanel forms() {
-        JPanel entry = card(new BorderLayout(0, 12), 17);
+        JPanel entry = adaptiveCard(new BorderLayout(0, 12), 17);
         entry.add(heading("Araç girişi", Symbol.IN), BorderLayout.NORTH);
-        JPanel fields = panel(new GridLayout(2, 1, 0, 10));
+        JPanel fields = panel(new GridLayout(2, 1, 0, 5));
         fields.add(labeled("Plaka", entryPlate));
         fields.add(labeled("Araç boyutu", entrySize));
         entry.add(fields);
         entryButton.setIcon(new Glyph(Symbol.IN, WHITE, 17));
         entry.add(entryButton, BorderLayout.SOUTH);
 
-        JPanel exit = card(new BorderLayout(0, 12), 17);
+        JPanel exit = adaptiveCard(new BorderLayout(0, 12), 17);
         exit.add(heading("Araç çıkışı", Symbol.OUT), BorderLayout.NORTH);
         JPanel selection = panel(new BorderLayout(0, 5));
         selection.add(labeled("Plaka", exitPlate));
@@ -307,17 +368,17 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
         exitButton.setIcon(new Glyph(Symbol.OUT, WHITE, 17));
         exit.add(exitButton, BorderLayout.SOUTH);
 
-        JPanel column = panel(new BorderLayout(0, 14));
+        JPanel column = panel(new BorderLayout(0, 8));
         column.add(entry, BorderLayout.NORTH);
         JPanel lower = panel(new BorderLayout());
         lower.add(exit, BorderLayout.NORTH);
         column.add(lower, BorderLayout.CENTER);
-        column.setPreferredSize(new Dimension(304, entry.getPreferredSize().height + exit.getPreferredSize().height + 14));
+        column.setPreferredSize(new Dimension(294, entry.getPreferredSize().height + exit.getPreferredSize().height + 14));
         return column;
     }
 
     private JPanel labeled(String text, JComponent input) {
-        JPanel p = panel(new BorderLayout(0, 5));
+        JPanel p = panel(new BorderLayout(0, 3));
         JLabel l = label(text, 13, MUTED, true);
         l.setLabelFor(input);
         p.add(l, BorderLayout.NORTH);
@@ -326,9 +387,12 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
     }
 
     private JPanel footer() {
-        JPanel p = card(new BorderLayout(16, 6), 14);
+        JPanel p = adaptiveCard(new BorderLayout(16, 6), 14);
         JPanel result = panel(new BorderLayout(0, 4));
-        result.add(resultTitle, BorderLayout.NORTH);
+        JPanel receipt = panel(new BorderLayout());
+        receipt.add(resultTitle);
+        receipt.add(amount, BorderLayout.EAST);
+        result.add(receipt, BorderLayout.NORTH);
         message.setText("Başlamak için plaka girin veya dolu bir yer seçin.");
         message.setFont(font(14, true));
         message.setForeground(MUTED);
@@ -344,11 +408,11 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
         logList.setFont(font(13, false));
         logList.setForeground(INK);
         logList.setFixedCellHeight(21);
-        historyScroll.setPreferredSize(new Dimension(390, 63));
+        historyScroll.setPreferredSize(new Dimension(338, 63));
         history.add(emptyLog);
         history.add(historyScroll, BorderLayout.EAST);
         historyScroll.setVisible(false);
-        history.setPreferredSize(new Dimension(392, 92));
+        history.setPreferredSize(new Dimension(340, 86));
         p.add(history, BorderLayout.EAST);
 
         JLabel storage = label(storageDescription, 12, MUTED, false);
@@ -363,7 +427,13 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
     private void openSettings() {
         Window owner = javax.swing.SwingUtilities.getWindowAncestor(this);
         JDialog dialog = new JDialog(owner, "SmartPark — Kat ve Tarife Ayarları", JDialog.ModalityType.APPLICATION_MODAL);
-        dialog.setContentPane(new SettingsPanel(service, this::refresh));
+        try {
+            dialog.setContentPane(new SettingsPanel(service, this::refresh));
+        } catch (StorageException e) {
+            dialog.dispose();
+            showError("Ayarlar okunamadı. " + e.getMessage());
+            return;
+        }
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dialog.pack();
         dialog.setLocationRelativeTo(owner);
@@ -373,12 +443,14 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
     // --- yardımcılar ---
 
     private void showOk(String text) {
+        amount.setText("");
         resultTitle.setIcon(new Glyph(Symbol.CHECK, GREEN, 21));
         message.setForeground(OK_COLOR);
         message.setText(html(text));
     }
 
     private void showError(String text) {
+        amount.setText("");
         resultTitle.setIcon(new Glyph(Symbol.ALERT, RED, 21));
         message.setForeground(ERROR_COLOR);
         message.setText(html("Yapılamadı: " + text));

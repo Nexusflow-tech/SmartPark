@@ -11,6 +11,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 import static com.smartpark.presentation.swing.Theme.*;
 
@@ -29,7 +33,10 @@ final class FloorMapPanel extends JPanel {
     private List<FloorStatus> floors = List.of();
     private int selectedFloor;
 
-    FloorMapPanel(Consumer<String> onOccupiedSlotClicked) {
+    private final Supplier<LocalDateTime> now;
+
+    FloorMapPanel(Supplier<LocalDateTime> now, Consumer<String> onOccupiedSlotClicked) {
+        this.now = now;
         this.onOccupiedSlotClicked = onOccupiedSlotClicked;
         setLayout(new GridLayout(0, 1, 0, 8));
         setBackground(WHITE);
@@ -70,7 +77,7 @@ final class FloorMapPanel extends JPanel {
         Aisle(List<SlotStatus> slots) {
             super(null);
             setBackground(new Color(0x354052));
-            setPreferredSize(new Dimension(600, 318));
+            setPreferredSize(new Dimension(600, 262));
             for (int i = 0; i < COLUMNS * 2; i++) {
                 SlotStatus status = i < slots.size() ? slots.get(i) : null;
                 Tile tile = new Tile(status, i >= COLUMNS);
@@ -105,7 +112,22 @@ final class FloorMapPanel extends JPanel {
     private void addTab(String text, int number) {
         boolean active = selectedFloor == number;
         JButton tab = button(text, active ? BLUE : BG, active ? WHITE : INK);
-        tab.setBorder(BorderFactory.createEmptyBorder(6, 2, 6, 2));
+        tab.setBorder(BorderFactory.createEmptyBorder(5, 2, 8, 2));
+        if (text.startsWith("Kat ")) {
+            var floor = floors.stream().filter(f -> f.floorNumber() == number).findFirst().orElseThrow();
+            tab.setBorder(new javax.swing.border.EmptyBorder(5, 2, 9, 2) {
+                @Override public void paintBorder(Component c, Graphics g, int x, int y, int w, int h) {
+                    Graphics2D pen = smooth(g);
+                    int track = w - 22;
+                    pen.setColor(active ? new Color(0x1740AF) : LINE);
+                    pen.fillRoundRect(x + 11, y + h - 7, track, 4, 4, 4);
+                    pen.setColor(floor.occupied() == floor.capacity() ? OCCUPIED : active ? FREE : BLUE);
+                    pen.fillRoundRect(x + 11, y + h - 7, track * floor.occupied() / floor.capacity(), 4, 4, 4);
+                    pen.dispose();
+                }
+            });
+            tab.setToolTipText((floor.capacity() - floor.occupied()) + " boş yer");
+        }
         tab.addActionListener(e -> {
             selectFloor(number);
             scrollRectToVisible(new Rectangle(0, 0, 1, 1));
@@ -199,6 +221,18 @@ final class FloorMapPanel extends JPanel {
                 }
                 @Override public void focusLost(FocusEvent e) { repaint(); }
             });
+        }
+
+        @Override public String getToolTipText(MouseEvent event) {
+            if (status == null || !status.isOccupied()) return null;
+            ParkingSession session = status.activeSession();
+            Duration elapsed = Duration.between(session.entryTime(), now.get());
+            String entry = session.entryTime().format(DateTimeFormatter.ofPattern("dd.MM HH:mm"));
+            String detail = elapsed.isNegative() ? "Sistem saatini kontrol edin" :
+                    elapsed.toHours() + " sa " + elapsed.toMinutesPart() + " dk   ·   "
+                            + session.feeFor(elapsed).toPlainString() + " TL";
+            return "<html><b>" + session.vehicle().plate() + "   ·   " + session.vehicle().size().label()
+                    + "</b><br>Giriş " + entry + "<br>" + detail + "<br>Çıkış için seçin</html>";
         }
 
         @Override protected void paintComponent(Graphics g) {

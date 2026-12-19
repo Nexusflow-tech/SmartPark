@@ -43,6 +43,7 @@ final class SettingsPanel extends JPanel {
     private final ParkingService service;
     private final Runnable onChanged;
 
+    private final JLabel capacity = label("", 14, BLUE, true);
     final JTextField entryFee = field("0.00 TL");
     final JTextField hourlyRate = field("0.00 TL");
     final JButton saveTariff = button("Tarifeyi Kaydet", BLUE, WHITE);
@@ -146,8 +147,10 @@ final class SettingsPanel extends JPanel {
     void reload() {
         fillTariff(service.tariff());
         currentPrice.setText("Geçerli tarife   •   " + service.tariff().priceSummary());
-        floorsModel.setRowCount(0);
         List<FloorStatus> status = service.floorStatus();
+        capacity.setText(status.size() + " kat   •   " + status.stream().mapToInt(FloorStatus::capacity).sum()
+                + " park yeri");
+        floorsModel.setRowCount(0);
         for (ParkingFloor f : service.lot().floors()) {
             int occupied = status.stream().filter(s -> s.floorNumber() == f.number())
                     .mapToInt(FloorStatus::occupied).sum();
@@ -187,6 +190,10 @@ final class SettingsPanel extends JPanel {
         p.add(heading, BorderLayout.NORTH);
         p.add(fields);
         JPanel notes = panel(new GridLayout(2, 1, 0, 5));
+        currentPrice.setOpaque(true);
+        currentPrice.setBackground(new Color(0xEAF8F2));
+        currentPrice.setForeground(GREEN);
+        currentPrice.setBorder(BorderFactory.createEmptyBorder(5, 9, 5, 9));
         notes.add(currentPrice);
         notes.add(label("İlk saat, giriş ücreti ile saatlik ücretin toplamıdır. Değişiklik yalnızca yeni girişlere uygulanır.",
                 13, MUTED, false));
@@ -207,6 +214,21 @@ final class SettingsPanel extends JPanel {
         var centered = new javax.swing.table.DefaultTableCellRenderer();
         centered.setHorizontalAlignment(JLabel.CENTER);
         floors.setDefaultRenderer(Object.class, centered);
+        floors.getColumnModel().getColumn(5).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
+            @Override public java.awt.Component getTableCellRendererComponent(JTable table, Object value,
+                    boolean selected, boolean focus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, selected, focus, row, column);
+                int total = (Integer) table.getValueAt(row, 4);
+                int busy = (Integer) value;
+                setHorizontalAlignment(CENTER);
+                setText(busy + " / " + total);
+                setFont(font(14, true));
+                setForeground(busy == total ? RED : busy == 0 ? GREEN : BLUE);
+                if (!selected) setBackground(busy == total ? new Color(0xFFF0F2)
+                        : busy == 0 ? new Color(0xEAF8F2) : new Color(0xEDF3FF));
+                return this;
+            }
+        });
         var header = new javax.swing.table.DefaultTableCellRenderer();
         header.setBackground(INK);
         header.setForeground(WHITE);
@@ -239,7 +261,10 @@ final class SettingsPanel extends JPanel {
         JLabel title = label("Katlar ve park yerleri", 18, INK, true);
         title.setIcon(new Glyph(Symbol.LAYERS, BLUE, 21));
         title.setIconTextGap(9);
-        p.add(title, BorderLayout.NORTH);
+        JPanel heading = panel(new BorderLayout());
+        heading.add(title);
+        heading.add(capacity, BorderLayout.EAST);
+        p.add(heading, BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(floors);
         scroll.setBorder(BorderFactory.createLineBorder(LINE));
         scroll.getViewport().setBackground(WHITE);
@@ -256,8 +281,17 @@ final class SettingsPanel extends JPanel {
     }
 
     private void run(Action action) {
+        String ok;
         try {
-            String ok = action.run();
+            ok = action.run();
+        } catch (ParkingException e) {
+            showError(e.getMessage());
+            return;
+        } catch (StorageException e) {
+            showError("Kayıt yapılamadı, değişiklik uygulanmadı. " + e.getMessage());
+            return;
+        }
+        try {
             Integer keep = selectedFloor();
             reload();
             if (keep != null && service.lot().floor(keep).isPresent()) {
@@ -265,10 +299,9 @@ final class SettingsPanel extends JPanel {
             }
             showOk(ok);
             onChanged.run();
-        } catch (ParkingException e) {
-            showError(e.getMessage());
         } catch (StorageException e) {
-            showError("Kayıt yapılamadı, değişiklik uygulanmadı. " + e.getMessage());
+            message.setForeground(RED);
+            message.setText(html("Değişiklik kaydedildi. Ekran yenilenemedi. " + e.getMessage()));
         }
     }
 
@@ -313,6 +346,11 @@ final class SettingsPanel extends JPanel {
     }
 
     private static int value(JSpinner s) {
+        try {
+            s.commitEdit();
+        } catch (java.text.ParseException e) {
+            throw new ParkingException(ParkingException.Reason.INVALID_INPUT, "Geçerli bir yer sayısı girin.");
+        }
         return (Integer) s.getValue();
     }
 

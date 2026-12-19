@@ -20,23 +20,27 @@ public final class SetupBuilderTests {
 
         test("üç katta 30 yer dolar, SQLite yeniden açılır ve boşalan son yer kullanılır", () -> {
             String db = "--db=" + TempDatabases.newFile();
-            var s = SmartParkSetup.fromArgs(db).build().service();
-            equal(3, s.lot().floors().size(), "kat sayısı");
-            for (var floor : s.lot().floors()) {
-                equal(2, floor.count(VehicleSize.SMALL), "küçük");
-                equal(6, floor.count(VehicleSize.STANDARD), "standart");
-                equal(2, floor.count(VehicleSize.LARGE), "büyük");
-                for (var slot : floor.slots()) {
-                    String plate = "P" + floor.number() + "X" + slot.number();
-                    equal(slot.id(), s.checkIn(plate, slot.size()).slot().id(), "tahsis");
+            try (var app = SmartParkSetup.fromArgs(db).build()) {
+                var s = app.service();
+                equal(3, s.lot().floors().size(), "kat sayısı");
+                for (var floor : s.lot().floors()) {
+                    equal(2, floor.count(VehicleSize.SMALL), "küçük");
+                    equal(6, floor.count(VehicleSize.STANDARD), "standart");
+                    equal(2, floor.count(VehicleSize.LARGE), "büyük");
+                    for (var slot : floor.slots()) {
+                        String plate = "P" + floor.number() + "X" + slot.number();
+                        equal(slot.id(), s.checkIn(plate, slot.size()).slot().id(), "tahsis");
+                    }
                 }
             }
-            var reopened = SmartParkSetup.fromArgs(db).build().service();
-            equal(30, reopened.occupancy().totalOccupied(), "yeniden açılış");
-            Check.fails(com.smartpark.domain.ParkingException.Reason.NO_SUITABLE_SLOT,
-                    () -> reopened.checkIn("34NEW01", VehicleSize.SMALL));
-            reopened.checkOut("P3X10");
-            equal("3-10", reopened.checkIn("34NEW01", VehicleSize.LARGE).slot().id(), "yeniden kullanım");
+            try (var app = SmartParkSetup.fromArgs(db).build()) {
+                var reopened = app.service();
+                equal(30, reopened.occupancy().totalOccupied(), "yeniden açılış");
+                Check.fails(com.smartpark.domain.ParkingException.Reason.NO_SUITABLE_SLOT,
+                        () -> reopened.checkIn("34NEW01", VehicleSize.SMALL));
+                reopened.checkOut("P3X10");
+                equal("3-10", reopened.checkIn("34NEW01", VehicleSize.LARGE).slot().id(), "yeniden kullanım");
+            }
         });
 
         test("ilk saat 200 TL, sonraki her başlayan saat 25 TL", () -> {
@@ -46,13 +50,17 @@ public final class SetupBuilderTests {
                 equal(expected, tariff.feeFor(java.time.Duration.ofSeconds(seconds)).toPlainString(), seconds + " sn");
             }
             var db = TempDatabases.newFile();
-            var service = SmartParkSetup.fromArgs("--db=" + db).build().service();
-            equal(tariff, service.tariff(), "ilk kurulum");
-            service.checkIn("34ABC123", VehicleSize.STANDARD);
-            service.changeTariff(java.math.BigDecimal.ZERO, java.math.BigDecimal.TEN);
-            var reopened = SmartParkSetup.fromArgs("--db=" + db).build().service();
-            equal("200.00", reopened.checkOut("34ABC123").fee().toPlainString(), "girişteki ücret");
-            equal("10.00", reopened.tariff().firstHour().toPlainString(), "kayıtlı özel tarife");
+            try (var app = SmartParkSetup.fromArgs("--db=" + db).build()) {
+                var service = app.service();
+                equal(tariff, service.tariff(), "ilk kurulum");
+                service.checkIn("34ABC123", VehicleSize.STANDARD);
+                service.changeTariff(java.math.BigDecimal.ZERO, java.math.BigDecimal.TEN);
+            }
+            try (var app = SmartParkSetup.fromArgs("--db=" + db).build()) {
+                var reopened = app.service();
+                equal("200.00", reopened.checkOut("34ABC123").fee().toPlainString(), "girişteki ücret");
+                equal("10.00", reopened.tariff().firstHour().toPlainString(), "kayıtlı özel tarife");
+            }
         });
 
         test("varsayılan kurulum: Smallest Fit, sistem saati, bellek içi kayıt", () -> {
@@ -75,8 +83,25 @@ public final class SetupBuilderTests {
             equal("First Fit", app.service().allocationStrategy().name(), "strateji");
             isTrue(app.storageDescription().startsWith("SQLite"), app.storageDescription());
             app.service().checkIn("34ABC123", VehicleSize.SMALL);
-            equal(1, SmartParkSetup.fromArgs("--db=" + db).build().service().occupancy().totalOccupied(),
-                    "aynı dosyayla yeniden kurulum kaydı görür");
+            app.close();
+            try (var reopened = SmartParkSetup.fromArgs("--db=" + db).build()) {
+                equal(1, reopened.service().occupancy().totalOccupied(), "aynı dosyayla yeniden kurulum kaydı görür");
+            }
+        });
+
+        test("aynı SQLite dosyasına ikinci kurulum engellenir", () -> {
+            Path db = TempDatabases.newFile();
+            try (var first = SmartParkSetup.defaults().sqlite(db).build()) {
+                first.service().updateFloor(1, 0, 0, 1);
+                try (var other = SmartParkSetup.defaults().sqlite(db).build()) {
+                    throw new AssertionError(other.storageDescription());
+                } catch (com.smartpark.application.StorageException expected) {
+                    isTrue(expected.getMessage().contains("zaten açık"), expected.getMessage());
+                }
+            }
+            try (var next = SmartParkSetup.defaults().sqlite(db).build()) {
+                equal(21, next.service().occupancy().totalCapacity(), "kilit bırakıldı");
+            }
         });
 
         test("demo saati + kalıcı kayıt birleşimi reddedilir", () -> {

@@ -1,6 +1,6 @@
 # SmartPark mimari belgesi (M5, M6, M7, M8)
 
-**Tarih:** 8 Aralık 2026 · İlgili karar kaydı: [ADR-0001](adr/0001-katmanli-monolit.md)
+**Sunum sürümü · Aralık 2026** · İlgili karar kaydı: [ADR-0001](adr/0001-katmanli-monolit.md)
 
 Bu belge dört soruya cevap verir: uygulama hangi mimari stilde kuruldu (M5), alan sınırı nerede (M6),
 neden tek uygulama olarak dağıtılıyor (M7) ve dayanıklılık kalıpları neden uygulanmadı (M8).
@@ -16,7 +16,7 @@ flowchart LR
     S["SmartPark<br/>Java Swing masaüstü uygulaması<br/>giriş, çıkış, ücret, doluluk"]
     DB[("smartpark.db<br/>yerel SQLite dosyası")]
     G -- "plaka + boyut girer,<br/>yer / ücret / hata görür" --> S
-    S -- "oturumları yazar ve okur<br/>(JDBC, aynı bilgisayar)" --> DB
+    S -- "oturumları ve ayarları saklar<br/>(JDBC, aynı bilgisayar)" --> DB
 ```
 
 Sistemin dışında başka bir yazılım, servis veya ağ bağlantısı yoktur. Ödeme, plaka tanıma, sensör ve
@@ -24,20 +24,21 @@ rezervasyon kapsam dışıdır (README §1).
 
 ## 2. Kapsayıcılar (C4 seviye 2)
 
-Tek bir çalıştırılabilir süreç ve bir dosya. Swing ekranı ve görevli konsolu **aynı kodun iki ayrı giriş
-noktasıdır**; ikisi aynı anda aynı dosyayı kullanmak için tasarlanmadı.
+Tek süreç ve yerel SQLite veritabanı. Swing ekranı ve görevli konsolu **aynı kodun iki ayrı giriş
+noktasıdır**. Kurulum aynı yerel dosyanın ikinci kez açılmasını engeller.
+[Dosya kilidinin kapsamı](../design/persistence.md#5-bilinen-sınırlamalar) tek bilgisayardır.
 
 | Kapsayıcı | Teknoloji | Görevi |
 |---|---|---|
 | SmartPark uygulaması | Java 21, Swing (veya konsol), tek JVM süreci | Tüm iş kuralları ve ekran |
-| `smartpark.db` | SQLite dosyası, `lib/sqlite-jdbc` sürücüsü | Park oturumlarının kalıcı kaydı |
+| `smartpark.db` | SQLite dosyası, `lib/sqlite-jdbc` sürücüsü | Oturumlar, kat yerleşimi ve geçerli tarife |
 
 ## 3. Bileşenler ve bağımlılık yönü (C4 seviye 3)
 
 ```mermaid
 flowchart TB
     subgraph presentation["presentation — ekranlar"]
-        SW["swing<br/>SmartParkSwingApp, ParkingDeskPanel,<br/>FloorMapPanel, SettingsPanel, DemoClockBar"]
+        SW["swing<br/>SmartParkSwingApp, ParkingDeskPanel,<br/>FloorMapPanel, ParkingPlan, ParkingMotion,<br/>SettingsPanel, DemoClockBar"]
         CO["console<br/>ConsoleApp, ScriptedDemo,<br/>StrategyComparisonDemo"]
     end
     subgraph bootstrap["bootstrap — kurulum"]
@@ -52,6 +53,7 @@ flowchart TB
         ST{{"SlotAllocationStrategy<br/>FirstFit / SmallestFit"}}
     end
     subgraph infrastructure["infrastructure — teknik ayrıntılar"]
+        LK["DatabaseLease<br/>yerel dosya kilidi"]
         SQ["SqliteParkingSessionRepository<br/>SqliteParkingSettingsRepository"]
         IM["InMemoryParkingSessionRepository<br/>InMemoryParkingSettingsRepository"]
         MC["ManualClock, DemoLayouts"]
@@ -62,7 +64,11 @@ flowchart TB
     SW --> PS
     CO --> PS
     BS --> PS
+    BS --> LK
     BS --> SQ
+    SW --> DM
+    SW --> MC
+    CO --> MC
     BS --> IM
     BS --> MC
     PS --> RP
@@ -120,7 +126,7 @@ için ayrı "port" paketleri açılmadı.
 | Mikroservisler | Bkz. M7 | Reddedildi |
 | Olay güdümlü (event-driven) | Giriş–çıkış eşzamanlı ve anında cevap bekliyor; dinleyecek ikinci bir sistem yok | Reddedildi |
 
-**Kazanılan:** iş kuralları 99 kontrolün çoğunda ekran ve gerçek saat olmadan test ediliyor; aynı davranış
+**Kazanılan:** iş kuralları 106 kontrolün çoğunda ekran ve gerçek saat olmadan test ediliyor; aynı davranış
 testleri hem bellek hem SQLite deposuyla çalışıyor (`ParkingServiceBehaviorTests`); Swing eklenirken
 `ParkingService`'e yalnızca kat görünümü için `floorStatus()` eklendi, giriş–çıkış kodu değişmedi; SQLite
 eklenirken servis hiç değişmedi.
@@ -148,7 +154,7 @@ Görevlinin ekranda gördüğü kelime, kodda aynı kavrama karşılık gelir.
 | Yer seçme yöntemi | `SlotAllocationStrategy` | Uygun yerlerden birini seçme kuralı |
 | Park oturumu, aktif araç | `ParkingSession`, `isActive` | Girişten çıkışa kadar olan kayıt; çıkış zamanı yoksa aktif |
 | Dolu yer | (ayrı alan yok) | Aktif oturumu olan yer |
-| Tarife: giriş ücreti, saatlik ücret | `HourlyTariff` | Görevli yazar; her oturum girişteki tarifeyi saklar |
+| Tarife ve büyük araç farkı | `HourlyTariff`, `ParkingSession` | Girişte tarife ve tek seferlik araç farkı saklanır. Balon ve çıkış aynı `feeFor` hesabını kullanır |
 | Ücretlenen saat, ücret | `HourlyTariff.billableHours`, `feeFor` | Giriş ücreti + başlayan her saat; en az 1 saat |
 | Doluluk | `OccupancyReport`, `FloorStatus` | Kat bazında ve toplam dolu/kapasite |
 
@@ -169,7 +175,7 @@ Bağlamın değişmez kuralları (invariant) ve nerede korundukları:
 | Bir yerin en fazla bir aktif oturumu olur | dolu yer aday olmaz | `ux_active_slot` |
 | Kapanmış oturumun ücreti vardır, aktifin yoktur | `ParkingSession.close` | `CHECK` |
 | Aktif oturumun yeri yerleşimde vardır | dolu kat değiştirilemez/silinemez | açılışta kontrol |
-| İçerideki araç girişteki tarifeyle öder | oturum tarifeyi saklar, çıkış onu kullanır | `entry_fee`, `hourly_rate` sütunları |
+| İçerideki araç girişteki tarifeyle öder | oturum tarifeyi saklar, çıkış onu kullanır | `entry_fee`, `hourly_rate`, `surcharge` sütunları |
 
 Ayrıntı: [../design/persistence.md](../design/persistence.md).
 
@@ -182,7 +188,7 @@ dosyasıyla çalışır. Ayrı servis, sunucu veya ağ bileşeni yoktur.
 
 **Gerekçeler**
 1. **Tek kullanıcı, tek bilgisayar.** Ölçeklenecek bir yük yok; M10'da bir tıklama 36.500 geçmiş kayıtla
-   p95 11,3 ms sürdü ([M10](../quality/M10-response-time.md)).
+   son sürümde giriş p95 16,00 ms, çıkış p95 14,40 ms sürdü ([M10](../quality/M10-response-time.md)).
 2. **Giriş tek tutarlı adımdır.** "Bu plaka içeride mi", "hangi yer boş", "oturumu aç" aynı anda doğru olmalı.
    Tek süreçte bu, `synchronized` bir servis ve tek bir `INSERT` ile sağlanıyor. Bu adımlar ayrı servislere
    bölünseydi, aynı yeri iki araca vermemek için servisler arası koordinasyon gerekirdi.
@@ -215,10 +221,10 @@ Bunun yerine var olan arıza durumları şöyle ele alındı:
 | Veritabanında yerleşimde olmayan bir yer var | Açılışta anlaşılır hata (yer kimliği ve dosya yolu ile) | `SqlitePersistenceTests` |
 | Uygulama girişten hemen sonra aniden kapanıyor | Her işlem tek `INSERT`/`UPDATE` ve hemen commit; yeniden açılışta oturum yerinde | Elle yapılan deneme, `Runtime.halt(9)` ile ([persistence.md §4](../design/persistence.md)); otomatik testte yok |
 | Aynı plaka/yer için iki aktif kayıt | Veritabanı benzersiz indeksleri reddeder | `ux_active_plate`, `ux_active_slot` |
+| İkinci SmartPark aynı yerel dosyayı açıyor | Kurulum durur, ilk pencere çalışmayı sürdürür | `DatabaseLease`, `SetupBuilderTests` |
+| Kayıttan sonra yenileme başarısız | Görevli kaydın yapıldığını ve görüntünün güncellenemediğini görür | `SwingDeskTests` |
 
-**Denenmeyenler:** elektrik kesintisi, disk dolması ve iki programın aynı `smartpark.db` dosyasını aynı anda
-kullanması. Son durumda benzersiz indeksler çift yer vermeyi engeller, ama kullanıcıya hangi mesajın
-gösterileceği test edilmedi.
+**Denenmeyenler** elektrik kesintisi ve disk dolmasıdır.
 
 **Kararı ne değiştirir?** §6'daki gibi ortak bir veritabanı sunucusuna geçilirse ağ çağrısı ortaya çıkar;
 o zaman bağlantı zaman aşımı ve sınırlı sayıda yeniden deneme ilk eklenecek kalıplar olur.

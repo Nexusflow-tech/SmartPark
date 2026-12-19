@@ -30,6 +30,7 @@ public final class TempDatabases {
         for (Path file : created) {
             try {
                 Files.deleteIfExists(file);
+                Files.deleteIfExists(Path.of(file + ".lock"));
             } catch (IOException ignored) {
                 // Windows'ta dosya hâlâ kilitliyse işletim sistemi geçici klasörü temizler
             }

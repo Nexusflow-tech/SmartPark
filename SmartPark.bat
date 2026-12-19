@@ -5,6 +5,7 @@ rem Ek secenekler verilebilir: SmartPark.bat --first-fit   veya   SmartPark.bat 
 setlocal
 cd /d "%~dp0"
 
+for /f "delims=" %%J in ('powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -JdkBin') do set "PATH=%%J;%PATH%"
 where javaw >nul 2>nul
 if errorlevel 1 (
     echo Java bulunamadi. JDK 21 veya ustu kurulu olmali ve PATH'te olmalidir.

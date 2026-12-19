@@ -100,14 +100,14 @@ Eclipse'ten çalıştırıldığında çalışma klasörü proje kökü olduğu 
 
 ## 5. Bilinen sınırlamalar
 
-- **İki pencere ve ayarlar:** Aynı dosya iki pencerede açıkken birinde kat/tarife değiştirilirse, diğeri
-  bunu yeniden açılana kadar görmez; o pencerede de bir ayar kaydedilirse kendi (eski) yerleşimini yazar ve ilk
-  değişikliği geri alır. Tek görevli kapsamında kabul edildi; denenmedi.
-- Aynı dosya aynı anda iki uygulama penceresinde açılırsa: depo her işlemde dosyayı yeniden okuduğu için
-  çoğu çakışmayı servis zaten yakalar; iki pencerenin aynı anda aynı yere yazdığı nadir yarışta ise
-  veritabanı indeksi ikinci yazmayı reddeder ("Kayıt yapılamadı"). Ancak bir pencerenin kat görünümü,
-  diğer pencerenin işlemlerini kendi bir sonraki işlemine kadar göstermez. Tek görevli/tek bilgisayar
-  kapsamında kabul edildi; denenmedi.
+- **Tek görevli sınırı.** `SmartParkSetup`, SQLite depolarını açmadan önce `DatabaseLease` ile
+  veritabanının yanındaki `.lock` dosyasına işletim sistemi kilidi alır. Başka bir SmartPark aynı
+  dosyayı açamaz. Kapatma veya başarısız kurulum kilidi serbest bırakır. Boş kilit dosyasının diskte
+  kalması normaldir. Çalışan uygulamanın kilit dosyasını silmeyin. Bu yöntem harici SQLite araçlarına,
+  farklı bilgisayarlardaki eşitlenmiş kopyalara veya doğrudan depo kullanımına karşı koruma sağlamaz.
+- **Kayıt sonrası okuma hatası.** Başarılı giriş, çıkış veya ayar değişikliğinin ardından yenileme
+  başarısız olursa kayıt korunur ve görevliye ekranın güncellenemediği bildirilir. Görüntüyü
+  doğrulamak için uygulamayı aynı dosyayla yeniden açın.
 - Her işlem için kısa ömürlü bir bağlantı açılır (basitlik için). M10 ölçümünde bir tıklama ~10 ms sürdü
   (hedef 100 ms); bu nedenle değiştirilmedi. Bkz. [M10](../quality/M10-response-time.md).
 - JDK 24+ sürücünün yerel kütüphane yüklemesi için uyarı yazar; `--enable-native-access=ALL-UNNAMED`

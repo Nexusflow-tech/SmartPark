@@ -1,7 +1,21 @@
 # SmartPark: derle, testleri ve konsol demosunu calistir (JDK 21+ ve lib/ klasorundeki SQLite surucusu).
 # Kullanim:  powershell -ExecutionPolicy Bypass -File build.ps1
+param([switch]$JdkBin)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+# Prefer a full JDK over the Oracle javapath launcher on Windows.
+$jdk = $env:JAVA_HOME
+if (-not $jdk) {
+    $jdk = Get-ChildItem 'HKLM:\SOFTWARE\JavaSoft\JDK' -ErrorAction SilentlyContinue |
+        Where-Object { $_.PSChildName -match '^\d+(\.\d+){0,3}$' -and [int]($_.PSChildName.Split('.')[0]) -ge 21 } |
+        Sort-Object PSChildName -Descending | Select-Object -First 1 -ExpandProperty PSPath |
+        ForEach-Object { (Get-ItemProperty -LiteralPath $_).JavaHome }
+}
+if ($jdk -and (Test-Path "$jdk\bin\javac.exe")) {
+    if ($JdkBin) { Write-Output "$jdk\bin" }
+    $env:Path = "$jdk\bin;$env:Path"
+}
+if ($JdkBin) { return }
 $out = 'out'
 $cp = "$out;lib\sqlite-jdbc-3.54.1.0.jar"
 $jvm = @('-Dstdout.encoding=UTF-8', '--enable-native-access=ALL-UNNAMED')

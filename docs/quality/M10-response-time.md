@@ -49,14 +49,14 @@ aynı commit'te; ekranın düğmelerine erişebilmek için Swing paketinde).
 1. Geçici klasörde yeni bir SQLite dosyası oluşturulur. Dosya OneDrive klasörü değil, `%TEMP%` olur; OneDrive
    etkisi ayrıca, proje klasöründeki bir dosyayla bir kez daha ölçülür ("OneDrive koşulu").
 2. Dosyaya 36.500 kapanmış oturum tek bir transaction içinde eklenir (ölçüme dahil değil).
-3. Ekran gerçek uygulamadaki gibi kurulur: `ParkingDeskPanel` + `ParkingService` (Smallest Fit, standart
-   2 katlı yerleşim) + `SqliteParkingSessionRepository`. Saat elle ilerler, her işlemde 1 dakika.
+3. Ekran gerçek uygulamadaki gibi kurulur: `ParkingDeskPanel` + `ParkingService` (Smallest Fit, ilk deneyde
+   2 katlı yerleşim, §7’de 3 kat ve 30 yer) + `SqliteParkingSessionRepository`. Saat elle ilerler, her işlemde 1 dakika.
    Ekran headless modda çalışır, pencere çizilmez.
 4. Sıra: araç *i* giriş yapar; *i* ≥ 4 ise araç *i*−4 çıkış yapar. Böylece otopark 4–5 araçla dolu kalır ve
    yer her zaman bulunur.
 5. İlk **10 giriş ve ilk 10 çıkış (20 işlem) ısınma** sayılır ve sonuçlara katılmaz (JIT derlemesi,
    sınıf yükleme). Ardından **200 giriş + 200 çıkış** ölçülür. Tüm işlemlerin ham süreleri CSV olarak saklanır.
-6. Her işlem `SwingUtilities.invokeAndWait(() -> button.doClick())` ile Swing olay iş parçacığında çalışır;
+6. Her işlem `SwingUtilities.invokeAndWait(() -> button.doClick(0))` ile Swing olay iş parçacığında çalışır;
    süre `System.nanoTime()` ile ölçülür. Her işlemden sonra mesaj renginin "başarılı" olduğu kontrol edilir.
 7. Raporlanan değerler: işlem türü başına medyan (p50), p95, en kötü süre.
 
@@ -157,3 +157,29 @@ Windows 11 ve Oracle JDK 25.0.2 ile geçici SQLite dosyasında 36.500 kapanmış
 Her iki p95 değeri de 100 ms hedefinin altında kaldı. [Ham ölçümler](../evidence/m10/swing-ui-36500-temp.csv)
 ekran boyama süresini içermiyor. Önceki ölçüm farklı bir ortamda yapıldığından süre farkının ne kadarının
 arayüz değişikliğinden kaynaklandığını bu verilerle belirleyemiyoruz.
+
+## 7. Sunum sürümü · 3 kat ve 30 yer
+
+Windows 11, JDK 25.0.2 ve geçici SQLite dosyasıyla tek koşu. 36.500 sentetik kapalı oturum ve
+4–5 aktif araç kullanıldı. 20 ısınma işlemi ve döngünün sonundaki dört ek giriş istatistiklere
+katılmadı. [Ham veride](../evidence/m10/final-30.csv) yalnızca `olculdu=true` satırları sayılır.
+
+| İşlem | Ölçülen | p50 | p95 | En uzun | Başarısız |
+|---|---:|---:|---:|---:|---:|
+| Giriş | 200 | 11,41 ms | 16,00 ms | 49,17 ms | 0 |
+| Çıkış | 200 | 9,52 ms | 14,40 ms | 22,24 ms | 0 |
+
+İki işlem de p95 ≤ 100 ms ve en uzun süre ≤ 300 ms hedeflerini karşıladı.
+Kat planı ve sayaçlar aynı aktif oturum listesinden güncelleniyor. Tarife ilk saat 200 TL,
+ek saat 25 TL ve büyük araç başına bir kez 50 TL. Bu koşu güncel sürümün hedef kontrolüdür.
+İndeks değişikliğinin önce ve sonra karşılaştırması §5’te bulunur. Ekranın fiziksel çizimi,
+animasyon, dosya kilidini alma ve başlangıç süresi ölçüm dışındadır.
+
+Derlemeden sonra PowerShell üzerinden yeniden ölçmek için aşağıdaki komutu kullanın.
+
+```powershell
+java --enable-native-access=ALL-UNNAMED -cp "out;lib/*" com.smartpark.presentation.swing.ResponseTimeBenchmark --history=36500 --label=sunum
+```
+
+Varsayılan geçici veritabanı süreç sonunda temizlenir. İsteğe bağlı `--db` ve `--csv`
+parametrelerinde yalnızca yeni dosya adı kabul edilir. Mevcut dosyalar korunur.
