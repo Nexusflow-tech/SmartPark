@@ -2,20 +2,25 @@ package com.smartpark.presentation.swing;
 
 /** Bir park sırasındaki manevra. Açı, aracın burnunun baktığı yöndür. */
 record ParkingMotion(double x, double y, double angle) {
-    static final int LANE = 112;
+    static int bayHeight(int height) { return Math.max(0, (height - Math.clamp(height / 4, 76, 112)) / 2); }
     static final int TURN_MS = 1250;
     static final int PAUSE_MS = 140;
-    static int parkedY(int height) { return (height - LANE - 4) / 2; }
-    static int length(int height) { return Math.clamp(height - LANE - 68, 112, 164); }
-    // Arka tamponun dönüşte çizim alanı içinde kalması için alt kenarda pay bırak.
-    static int laneCenter(int height) { return height - LANE / 2 - 12; }
+    static int length(int bayHeight) { return Math.clamp(bayHeight - 34, 1, 164); }
+    static int parkedY(int bayHeight, boolean lower) {
+        int upperY = (bayHeight - 13) / 2;
+        return lower ? bayHeight - upperY : upperY;
+    }
 
-    record Route(int center, int width, int height, int rowWidth, boolean entering) {
-        int laneY() { return laneCenter(height); }
-        int radius() { return Math.min(110, Math.max(90, width / 2)); }
+    record Route(int center, int width, int height, int rowWidth, boolean entering, boolean lower) {
+        int laneY() { return height / 2; }
+        int destinationY() {
+            int bay = bayHeight(height);
+            return (lower ? height - bay : 0) + parkedY(bay, lower);
+        }
+        int radius() { return Math.min(110, width / 2); }
         int junction() { return center - radius(); }
-        int start() { return entering ? -length(height) : junction(); }
-        int end() { return entering ? junction() : rowWidth + length(height); }
+        int start() { return entering ? -length(bayHeight(height)) : junction(); }
+        int end() { return entering ? junction() : rowWidth + length(bayHeight(height)); }
         int driveMs() { return 400 + Math.min(1450, (end() - start()) * 2); }
         int durationMs() { return driveMs() + TURN_MS + (entering ? 0 : PAUSE_MS); }
 
@@ -42,9 +47,9 @@ record ParkingMotion(double x, double y, double angle) {
         /** Bézier eğrisinin teğeti aracın yönünü verir. */
         private ParkingMotion turn(double t) {
             if (t <= 0) return new ParkingMotion(junction(), laneY(), 0);
-            if (t >= 1) return new ParkingMotion(center, parkedY(height), -Math.PI / 2);
+            if (t >= 1) return new ParkingMotion(center, destinationY(), lower ? Math.PI / 2 : -Math.PI / 2);
             double u = 1 - t;
-            double depth = laneY() - parkedY(height);
+            double depth = laneY() - destinationY();
             double x = center - radius() * (u*u*u + 1.2*u*u*t);
             double y = laneY() - depth * (1.2*u*t*t + t*t*t);
             double dx = radius() * (1.8*u*u + 2.4*u*t);

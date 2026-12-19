@@ -42,6 +42,6 @@ konsolda `34SON01` girişi (Kat 1 / Yer 02), yeni süreçte aynı plaka "zaten o
 2. *File → Import → Existing Projects into Workspace* → klasörü seçin → *Finish*.
 3. *Problems* görünümünde kırmızı hata olmamalı. "JavaSE-21 ile tam uyumlu JRE yok" gibi sarı bir uyarı
    görülebilir; JDK 25 kullanılıyorsa zararsızdır.
-4. `test/com/smartpark/AllTests.java` → *Run As → Java Application* → son satır **97 başarılı, 0 başarısız**.
+4. `test/com/smartpark/AllTests.java` → *Run As → Java Application* → son satır **99 başarılı, 0 başarısız**.
 5. `SmartParkSwingApp` → *Run As → Java Application* → pencere açılır, başlıkta kayıt yeri görünür.
 6. `ConsoleApp`, argüman `--demo` → sonda "Sonuç: 1/2 kabul" ve "Sonuç: 2/2 kabul".

@@ -44,8 +44,8 @@ public final class SwingDeskTests {
 
     private static int[] bayPixels(ParkingDeskPanel desk) {
         var tile = desk.floorMap.tileFor("1-03");
-        tile.setSize(180, 330);
-        var image = new BufferedImage(180, 330, BufferedImage.TYPE_INT_RGB);
+        tile.setSize(180, 124);
+        var image = new BufferedImage(180, 124, BufferedImage.TYPE_INT_RGB);
         var g = image.createGraphics();
         try {
             tile.printAll(g);
@@ -53,20 +53,26 @@ public final class SwingDeskTests {
             g.dispose();
         }
         // Durum ışığı ve plaka dışındaki araç çizim alanını karşılaştır.
-        return image.getRGB(30, 45, 120, 130, null, 0, 120);
+        return image.getRGB(30, 25, 120, 65, null, 0, 120);
     }
 
     public static void run() {
         System.out.println("SwingDeskTests (headless)");
 
         test("araç soldan yaklaşır, yerine döner, geri çıkar ve sağdan ayrılır", () -> {
-            for (int x : new int[]{90, 270, 450, 630}) {
-                var in = new ParkingMotion.Route(x, 180, 330, 720, true);
-                var out = new ParkingMotion.Route(x, 180, 330, 720, false);
+            for (int x : new int[]{90, 270, 450, 630, 810}) {
+                var in = new ParkingMotion.Route(x, 180, 330, 900, true, false);
+                var out = new ParkingMotion.Route(x, 180, 330, 900, false, false);
+                var lowerIn = new ParkingMotion.Route(x, 180, 330, 900, true, true);
+                var lowerOut = new ParkingMotion.Route(x, 180, 330, 900, false, true);
+                equal(in.laneY(), lowerIn.laneY(), "ortak yol");
+                equal(Math.PI / 2, lowerIn.at(lowerIn.durationMs()).angle(), "alt sıranın yönü");
+                equal(lowerIn.at(lowerIn.durationMs()), lowerOut.at(0), "alt sıra çıkış başlangıcı");
+                equal(out.at(out.durationMs()), lowerOut.at(lowerOut.durationMs()), "ortak çıkış");
                 isTrue(in.at(0).x() < 0, "soldan giriş");
                 var parked = in.at(in.durationMs());
                 equal((double) x, parked.x(), "yer merkezi");
-                equal((double) ParkingMotion.parkedY(330), parked.y(), "park derinliği");
+                equal((double) ParkingMotion.parkedY(ParkingMotion.bayHeight(330), false), parked.y(), "park derinliği");
                 equal(-Math.PI / 2, parked.angle(), "park yönü");
                 equal(parked, out.at(0), "park ve çıkış aynı konumda birleşmeli");
                 double before = in.at(in.driveMs()).x() - in.at(in.driveMs()-1).x();
@@ -75,12 +81,14 @@ public final class SwingDeskTests {
                 for (int t = 0; t <= ParkingMotion.TURN_MS; t += 15) {
                     var pose = in.at(in.driveMs() + t);
                     var reverse = out.at(t);
+                    isTrue(lowerIn.at(lowerIn.driveMs() + t).y() >= in.laneY(), "alt sıraya dönüş");
+                    isTrue(lowerOut.at(t).y() >= in.laneY(), "alt sıradan çıkış");
                     isTrue(reverse.x() <= x && reverse.x() >= out.junction(), "geri manevra sınırı");
                     isTrue(reverse.y() >= parked.y() && reverse.y() <= out.laneY(), "geri dönüş şeridi");
                     isTrue(pose.y() <= in.laneY() && pose.y() >= parked.y(), "şerit sınırı");
                 }
                 equal(out.at(ParkingMotion.TURN_MS), out.at(ParkingMotion.TURN_MS + 100), "vites geçişi");
-                isTrue(out.at(out.durationMs()).x() > 720, "sağdan çıkış");
+                isTrue(out.at(out.durationMs()).x() > 900, "sağdan çıkış");
             }
         });
 
@@ -94,7 +102,6 @@ public final class SwingDeskTests {
             equal(FloorMapPanel.OCCUPIED, p.floorMap.tileFor("2-09").getBackground(), "ikinci kat");
             ((javax.swing.JButton) p.floorMap.tabs.getComponent(0)).doClick();
             isTrue(p.floorMap.tileFor("1-04") != null, "birinci kat");
-            ((javax.swing.JButton) p.floorMap.rows.getComponent(1)).doClick();
             equal(FloorMapPanel.OCCUPIED, p.floorMap.tileFor("1-10").getBackground(), "ikinci sıra");
             p.exitPlate.setText("34ABC22");
             p.onExit();
@@ -105,7 +112,16 @@ public final class SwingDeskTests {
             ParkingDeskPanel p = newPanel();
             isTrue(text(p.occupancy).contains("Toplam 0/30"), p.occupancy.getText());
             equal(3, p.floorMap.tabs.getComponentCount(), "kat sayısı");
-            equal(2, p.floorMap.rows.getComponentCount(), "sıra sayısı");
+            p.floorMap.setSize(850, 330);
+            p.floorMap.doLayout();
+            p.floorMap.getComponent(0).doLayout();
+            for (int i = 1; i <= 5; i++) {
+                var top = p.floorMap.tileFor("1-0" + i);
+                var bottom = p.floorMap.tileFor("1-" + String.format("%02d", i + 5));
+                equal(top.getX(), bottom.getX(), "karşılıklı yerler");
+                isTrue(top.getWidth() > 0 && top.getHeight() < 165 && bottom.getY() > 165, "ortak şerit");
+                isTrue(bottom.getY() + bottom.getHeight() <= 330, "alt sıra görünür");
+            }
             isTrue(p.floorMap.tileFor("1-01") != null, "kutucuk var");
         });
 
@@ -165,6 +181,17 @@ public final class SwingDeskTests {
             equal("30", p.available.getText(), "çıkış sonrası boş yer");
             equal("%0", p.percent.getText(), "çıkış sonrası oran");
             isTrue(Arrays.equals(empty, bayPixels(p)), "çıkışta boş park çizimi geri gelmeli");
+        });
+
+        test("büyük araçta 75 dakika için 225 TL ve tek seferlik 50 TL", () -> {
+            ParkingDeskPanel p = newPanel();
+            p.entrySize.setSelectedItem(VehicleSize.LARGE);
+            p.entryPlate.setText("34BUY50");
+            p.onEntry();
+            clock.advance(Duration.ofMinutes(75));
+            p.exitPlate.setText("34BUY50");
+            p.onExit();
+            isTrue(text(p.message).contains("büyük araç 50.00 TL = 275.00 TL"), text(p.message));
         });
 
         test("bilinmeyen plaka çıkışı açıklayıcı hata verir", () -> {

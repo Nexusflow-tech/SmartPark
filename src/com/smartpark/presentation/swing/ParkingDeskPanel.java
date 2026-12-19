@@ -110,6 +110,9 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
             HourlyTariff t = r.session().tariff(); // girişteki tarife
             String extra = r.billedHours() > 1 ? " + " + (r.billedHours() - 1)
                     + " ek saat × " + t.hourlyRate().toPlainString() + " TL" : "";
+            if (r.session().surcharge().signum() > 0) {
+                extra += " + büyük araç " + r.session().surcharge().toPlainString() + " TL";
+            }
             showOk("ÇIKIŞ  " + r.session().vehicle().plate() + "  ←  " + r.session().slot().describe()
                     + "   |   süre " + duration(r.parkedTime()) + ", " + r.billedHours() + " saat · "
                     + (extra.isEmpty() ? "" : "İlk saat " + t.firstHour().toPlainString() + " TL" + extra + " = ")
@@ -219,7 +222,6 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
         JPanel p = card(new BorderLayout(0, 4), 17);
         JPanel head = panel(new BorderLayout());
         head.add(heading("Kat görünümü", Symbol.LAYERS), BorderLayout.WEST);
-        head.add(floorMap.rows, BorderLayout.CENTER);
         occupancy.setForeground(MUTED);
         occupancy.setFont(font(13, true));
         head.add(occupancy, BorderLayout.EAST);

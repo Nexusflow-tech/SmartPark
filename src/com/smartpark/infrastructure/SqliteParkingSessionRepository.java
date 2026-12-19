@@ -55,6 +55,7 @@ public final class SqliteParkingSessionRepository implements ParkingSessionRepos
                 entry_time   TEXT NOT NULL,
                 exit_time    TEXT,
                 fee          TEXT,
+                surcharge    TEXT NOT NULL DEFAULT '0.00',
                 CHECK ((exit_time IS NULL) = (fee IS NULL))
             );
             CREATE UNIQUE INDEX IF NOT EXISTS ux_active_plate ON parking_session(plate)   WHERE exit_time IS NULL;
@@ -66,14 +67,14 @@ public final class SqliteParkingSessionRepository implements ParkingSessionRepos
 
     /** findAllActive sorgusu; testler sorgu planını bununla kontrol eder. */
     static final String FIND_ALL_ACTIVE_SQL =
-            "SELECT id, plate, vehicle_size, slot_id, slot_size, entry_fee, hourly_rate, entry_time, exit_time, fee"
+            "SELECT id, plate, vehicle_size, slot_id, slot_size, entry_fee, hourly_rate, entry_time, exit_time, fee, surcharge"
                     + " FROM parking_session WHERE exit_time IS NULL ORDER BY rowid";
 
     /** Zamanlar sabit biçimde, saniyeli ISO metin olarak saklanır; böylece metin sıralaması zaman sırasıdır. */
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
     private static final String COLUMNS =
-            "id, plate, vehicle_size, slot_id, slot_size, entry_fee, hourly_rate, entry_time, exit_time, fee";
+            "id, plate, vehicle_size, slot_id, slot_size, entry_fee, hourly_rate, entry_time, exit_time, fee, surcharge";
 
     /** Bu sürümden önce tek tarife vardı ve kodda sabitti: giriş ücreti yok, başlayan her saat 25,00 TL. */
     static final HourlyTariff LEGACY_TARIFF = HourlyTariff.sample();
@@ -120,6 +121,10 @@ public final class SqliteParkingSessionRepository implements ParkingSessionRepos
                 columns.add(rs.getString("name"));
             }
         }
+        // Eski oturumlar girişte geçerli olmayan ek ücretten etkilenmez.
+        if (!columns.contains("surcharge")) {
+            st.execute("ALTER TABLE parking_session ADD COLUMN surcharge TEXT NOT NULL DEFAULT '0.00'");
+        }
         for (String column : List.of("slot_size", "entry_fee", "hourly_rate")) {
             if (!columns.contains(column)) {
                 st.execute("ALTER TABLE parking_session ADD COLUMN " + column + " TEXT");
@@ -164,7 +169,7 @@ public final class SqliteParkingSessionRepository implements ParkingSessionRepos
 
     @Override
     public void save(ParkingSession s) {
-        String sql = "INSERT INTO parking_session (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+        String sql = "INSERT INTO parking_session (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 + "ON CONFLICT(id) DO UPDATE SET exit_time = excluded.exit_time, fee = excluded.fee";
         try (Connection c = connect(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, s.id());
@@ -177,6 +182,7 @@ public final class SqliteParkingSessionRepository implements ParkingSessionRepos
             ps.setString(8, TIME.format(s.entryTime()));
             ps.setString(9, s.exitTime() == null ? null : TIME.format(s.exitTime()));
             ps.setString(10, s.fee() == null ? null : s.fee().toPlainString());
+            ps.setString(11, s.surcharge().toPlainString());
             ps.executeUpdate();
         } catch (SQLException e) {
             throw new StorageException("Park kaydı yazılamadı (" + s.vehicle().plate() + ", "
@@ -228,6 +234,6 @@ public final class SqliteParkingSessionRepository implements ParkingSessionRepos
                 tariff,
                 LocalDateTime.parse(rs.getString("entry_time"), TIME),
                 exit == null ? null : LocalDateTime.parse(exit, TIME),
-                fee == null ? null : new BigDecimal(fee));
+                fee == null ? null : new BigDecimal(fee), new BigDecimal(rs.getString("surcharge")));
     }
 }

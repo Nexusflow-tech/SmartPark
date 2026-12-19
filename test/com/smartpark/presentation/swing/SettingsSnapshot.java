@@ -34,7 +34,6 @@ public final class SettingsSnapshot {
         SwingDeskTests.clockForSnapshot().advance(Duration.ofMinutes(61));
         desk.exitPlate.setText("34ABC123");
         desk.exitButton.doClick();
-        ((javax.swing.JButton) desk.floorMap.rows.getComponent(1)).doClick();
         render(desk, new File(dir, "swing-desk-3-floors.png"));
 
         SettingsPanel settings = new SettingsPanel(service, () -> { });

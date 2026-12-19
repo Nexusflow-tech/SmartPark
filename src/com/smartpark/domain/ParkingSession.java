@@ -10,7 +10,7 @@ import java.util.Objects;
  * Değişmezdir: çıkışta {@link #close} yeni, kapanmış bir oturum döndürür.
  */
 public record ParkingSession(String id, Vehicle vehicle, ParkingSlot slot, HourlyTariff tariff,
-                             LocalDateTime entryTime, LocalDateTime exitTime, BigDecimal fee) {
+                             LocalDateTime entryTime, LocalDateTime exitTime, BigDecimal fee, BigDecimal surcharge) {
 
     public ParkingSession {
         Objects.requireNonNull(id);
@@ -18,6 +18,7 @@ public record ParkingSession(String id, Vehicle vehicle, ParkingSlot slot, Hourl
         Objects.requireNonNull(slot);
         Objects.requireNonNull(tariff);
         Objects.requireNonNull(entryTime);
+        Objects.requireNonNull(surcharge);
         if (exitTime != null && exitTime.isBefore(entryTime)) {
             throw new IllegalArgumentException("Çıkış zamanı giriş zamanından önce olamaz.");
         }
@@ -29,7 +30,7 @@ public record ParkingSession(String id, Vehicle vehicle, ParkingSlot slot, Hourl
         if (!slot.fits(vehicle.size())) {
             throw new IllegalArgumentException(vehicle + " aracı " + slot.describe() + " yerine sığmaz.");
         }
-        return new ParkingSession(id, vehicle, slot, tariff, entryTime, null, null);
+        return new ParkingSession(id, vehicle, slot, tariff, entryTime, null, null, tariff.surchargeFor(vehicle.size()));
     }
 
     public boolean isActive() {
@@ -41,6 +42,6 @@ public record ParkingSession(String id, Vehicle vehicle, ParkingSlot slot, Hourl
             throw new IllegalStateException("Oturum zaten kapanmış: " + id);
         }
         return new ParkingSession(id, vehicle, slot, tariff, entryTime, Objects.requireNonNull(exitTime),
-                Objects.requireNonNull(fee));
+                Objects.requireNonNull(fee), surcharge);
     }
 }

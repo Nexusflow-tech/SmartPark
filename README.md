@@ -6,16 +6,17 @@ Software Design and Architecture dönem projesi · Son teslim: **18 Aralık 2026
 
 > **Durum (saat kontrolü eklenmiş sürüm):** Konsol çekirdeği, iki tahsis stratejisi, Swing görevli ekranı ve SQLite kalıcı
 > kaydı çalışıyor; katlar, kat başına yer sayıları ve tarife (giriş ücreti dahil) görevli ekranından ayarlanıyor.
-> 97/97 kontrol geçiyor. M10 ölçüldü; mimari belge, ADR ve diyagramlar yazıldı.
+> 99/99 kontrol geçiyor. M10 ölçüldü; mimari belge, ADR ve diyagramlar yazıldı.
 > Önceki sürümle (`a756c2f`) temiz kurulum testi tekrarlandı ve geçti ([kayıt](docs/evidence/clean-install.md)).
 > Sunum metni: [docs/presentation/sunum-metni.md](docs/presentation/sunum-metni.md). Bu bilgisayarda yapılamayan tek kontrol: Eclipse'e içe aktarma.
 
 ![Swing görevli ekranı](docs/images/swing-desk.png)
 
-![Dört yerli örnek sırada giriş ve çıkış manevrası](docs/images/parking-motion.gif)
+![Ortak yoldan üst ve alt sıraya park eden araçlar](docs/images/parking-motion.gif)
 
 Yeni otoparkta üç kat ve toplam 30 yer var. Her katta 01–02 küçük, 03–08 standart, 09–10 büyük araçlara uygundur.
-Kat sekmeleri ve **01–05** / **06–10** düğmeleri dolulukları gösterir. Giriş ve çıkışta ilgili kat ve sıra otomatik açılır.
+Her katta **01–05** üstte, **06–10** altta görünür. İki sıra ortadaki yolu paylaşır.
+Kat sekmeleri dolulukları gösterir. Giriş ve çıkışta ilgili kat otomatik açılır.
 Mevcut SQLite dosyasındaki yerleşim korunur.
 Hareket yalnızca başarılı kayıttan sonra oynatılır. Doluluk hemen güncellenir.
 Yeni bir işlem veya ayar değişikliği sırasında önceki animasyon kesilir ve güncel plan gösterilir.
@@ -25,7 +26,7 @@ Giriş için plaka ve araç boyutu seçilir. Çıkış için dolu bir yere tıkl
 veya Tab ile yerin üzerine gelip Enter'a basabilirsiniz. Plakayı kontrol ettikten sonra
 **Çıkış Yap** düğmesine basın. Kat ve tarife ayarları sağ üsttedir.
 
-<details><summary>İkinci sıra ve kat ayarları</summary>
+<details><summary>Üç katlı plan ve kat ayarları</summary>
 
 ![Üç katlı görevli ekranı](docs/images/swing-desk-3-floors.png)
 ![Kat ve tarife ayarları](docs/images/swing-settings.png)
@@ -111,10 +112,12 @@ güvenlik/yetkilendirme (tek bilgisayar, tek kullanıcı), erişilebilirlik ve g
   Açılışta tam yol ekranda gösterilir. Elektrik kesintisi senaryosu denenmedi.
 
 ### Tarife
-- **Ücret = giriş ücreti + başlayan her saat × saatlik ücret, en az 1 saat.** İkisini de görevli yazar
+- **Toplam = giriş ücreti + ücretlenen saat × saatlik ücret + araç boyutu farkı.** En az bir saat alınır. Giriş ve saatlik ücretleri görevli belirler
   (*Kat ve Tarife Ayarları…*). Giriş ücreti 0 olabilir; saatlik ücret 0'dan büyük olmalı; en fazla 2 ondalık.
-- Yeni kurulumda ve sunum modunda **ilk saat toplam 200 TL, sonraki her başlayan saat 25 TL**.
+- Yeni kurulumda ve sunum modunda küçük ve standart araçlar için **ilk saat toplam 200 TL, sonraki her başlayan saat 25 TL**.
   Sabit giriş bedeli 175 TL ile ilk 25 TL toplam 200 TL eder. 60 dakika 200 TL, 61 ve 120 dakika 225 TL, 121 dakika 250 TL tutar.
+- **Büyük araçlara oturum başına bir kez 50 TL eklenir.** 60 dakika 250 TL, 61 ve 120 dakika 275 TL, 121 dakika 300 TL tutar.
+  Büyük yere park eden küçük veya standart araç ek ücret ödemez. Değişiklikten önce açılmış oturumlar eski ücretini korur.
 - Kayıtlı ayarlar korunur. Eski dosyada yeni fiyatlara geçmek için **Kat ve Tarife Ayarları → Otopark tarifesini doldur → Tarifeyi Kaydet** adımlarını uygulayın.
 - Süre önce tam dakikaya **aşağı** yuvarlanır (saniyeler sayılmaz), sonra kısmi saat **yukarı** yuvarlanır.
 - Saat örnekleri: 0 dk → 1 saat · 59 dk → 1 saat · **60 dk → 1 saat** · 60 dk 59 sn → 1 saat · **61 dk → 2 saat** · 120 dk → 2 saat · 121 dk → 3 saat
@@ -223,13 +226,13 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
 
 ## 4. Demo sırası (sunum için)
 
-1. `AllTests` → **97 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
+1. `AllTests` → **99 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
 2. **Swing, `--demo`** (saat 15.12.2026 09:00):
    `34ABC123` Standart → *Kat 1 / Yer 03*, planda araç ve plaka görünür, doluluk 1/30 →
    aynı plakayı tekrar gir → kırmızı hata mesajı →
    altı Büyük araç gir, yedinci Büyük araç → "uygun boş yer yok" ve boş yerlerin dökümü →
    **+1 saat** → Kat 1 sekmesine geç, plandaki `34ABC123` aracına tıkla, Çıkış Yap → **200.00 TL** →
-   **+15 dk** → **06–10** sırasından 09:00'da giren Büyük aracı 75 dk sonra çıkar → 2 saat, **225.00 TL** → doluluk ve kat görünümü güncellenir.
+   **+15 dk** → alt sıradan 09:00'da giren Büyük aracı 75 dk sonra çıkar → 2 saat ve 50 TL fark, **275.00 TL** → doluluk ve kat görünümü güncellenir.
 2b. **Ayarlar** (aynı pencerede, *Kat ve Tarife Ayarları…*):
    giriş ücreti **10**, saatlik **30** → *Tarifeyi Kaydet* → Küçük 10, Standart 15, Büyük 5 → *Yeni Kat Ekle* →
    pencereyi kapat → **Kat 4 (30 yer)** sekmesi ve plan altında yeni tarife görünür → yeni bir Standart araç gir, **+1 saat**, çıkar →
@@ -237,7 +240,7 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
    ayarlarda dolu Kat 1'i seçip *Seçili Katı Sil* → "Kat 1 boş değil (içeride … araç var)".
 3. `ConsoleApp --demo` (aynı kurallar, sabit çıktı):
    giriş ×3 → aynı aracın tekrar girişi reddedilir → dört büyük araç daha girer → büyük yerler doluyken büyük araç reddedilir
-   (boş küçük/standart yerler ve kural gösterilir) → 60 dk'da çıkış **200,00 TL** → 61 dk'da çıkış **225,00 TL**
+   (boş küçük/standart yerler ve kural gösterilir) → 60 dk'da standart araç çıkışı **200,00 TL** → 61 dk'da büyük araç çıkışı **275,00 TL**
    → doluluk güncellenir → bekleyen büyük araç boşalan yere girer → çıkmış ve bilinmeyen araç için açıklayıcı hata.
 4. Strateji karşılaştırması: **First Fit 1/2, Smallest Fit 2/2**.
 5. **Kalıcılık:** PowerShell içinde yeni bir dosya adıyla `.\SmartPark.bat --db=prova.db` çalıştır → iki araç gir → pencereyi kapat → aynı komutla yeniden aç: kutucuklar ve doluluk

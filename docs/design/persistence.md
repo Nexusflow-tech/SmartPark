@@ -8,7 +8,7 @@
 Üç tablo, tek dosya (`smartpark.db`):
 
 - **`parking_session`** — park oturumları. Her oturum yer kimliğini (`1-02`), yerin boyutunu ve
-  **girişteki tarifeyi** (giriş ücreti + saatlik ücret) kendisiyle birlikte saklar. Böylece kat silinse veya tarife
+  **girişteki tarifeyi** (giriş ücreti, saatlik ücret ve araç boyutu farkı) kendisiyle birlikte saklar. Böylece kat silinse veya tarife
   değişse bile eski kayıtlar aynen okunur ve içerideki araç girdiği andaki fiyattan öder.
 - **`parking_slot`** — güncel yerleşim: her yer için kat, numara, boyut (`SqliteParkingSettingsRepository`).
 - **`tariff`** — yeni girişlere uygulanacak güncel tarife (tek satır).
@@ -28,6 +28,7 @@ CREATE TABLE parking_session (
     entry_time   TEXT NOT NULL,          -- 2026-12-15T09:00:00 (sabit biçim)
     exit_time    TEXT,                   -- NULL = aktif oturum
     fee          TEXT,                   -- BigDecimal metin olarak: "50.00" (kayan nokta yok)
+    surcharge    TEXT NOT NULL DEFAULT '0.00', -- yeni büyük araç oturumlarında bir kez 50 TL
     CHECK ((exit_time IS NULL) = (fee IS NULL))
 );
 CREATE UNIQUE INDEX ux_active_plate ON parking_session(plate)   WHERE exit_time IS NULL;
@@ -120,7 +121,8 @@ Bu özellikten önce yerleşim ve tarife kodda sabitti (2 kat × 4 yer, saatlik 
 1. Önce ayarlar deposu açılır. Ayar tabloları eksikse oluşturulur. `slot_size` sütunu bulunmayan eski
    oturumlar için ilk sürümün sekiz yerli planı kullanılır. Kayıtlı tarife yoksa yeni girişler için
    güncel varsayılan tarife yazılır.
-2. Sonra oturum deposu eksik sütunları ekler ve eski satırları doldurur:
+2. Sonra oturum deposu eksik sütunları ekler. `surcharge` alanı bulunmayan kayıtlar sıfır ek ücretle açılır.
+   Eski oturumlarda tarife ve boyut bilgisi eksikse şu değerler kullanılır:
    tarife = o zamanki tek tarife (25,00 TL/saat, giriş yok); yer boyutu = `parking_slot` tablosundaki aynı kimlikli yer.
 3. Ayarlar ve oturumlar kendi işlemleri içinde kaydedilir.
 

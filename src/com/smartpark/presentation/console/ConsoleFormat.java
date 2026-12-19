@@ -23,7 +23,8 @@ final class ConsoleFormat {
     static String exit(ExitResult r) {
         return "ÇIKIŞ OK  " + r.session().vehicle().plate() + " <- " + r.session().slot().describe()
                 + "  süre " + duration(r.parkedTime()) + ", " + r.billedHours() + " saat, ücret "
-                + r.fee().toPlainString() + " TL";
+                + r.fee().toPlainString() + " TL" + (r.session().surcharge().signum() > 0
+                ? " (büyük araç ek ücreti " + r.session().surcharge().toPlainString() + " TL dahil)" : "");
     }
 
     static String occupancy(OccupancyReport report) {

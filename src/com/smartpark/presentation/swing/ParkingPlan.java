@@ -36,62 +36,74 @@ final class ParkingPlan {
     }
 
     static void draw(Graphics g, int w, int h, SlotStatus status, Color indicator, boolean highlighted,
-                     boolean moving) {
+                     boolean moving, boolean lower) {
         Graphics2D a = smooth(g);
         a.setPaint(ASPHALT);
         a.fillRect(0, 0, w, h);
-        int road = h - ParkingMotion.LANE;
-        int mid = w / 2;
         if (status == null) {
             a.setColor(new Color(255, 207, 80, 110));
             a.setStroke(new BasicStroke(4));
-            for (int i = -road; i < w; i += 18) a.drawLine(i, road, i + road, 0);
-        } else {
-            if (highlighted) {
-                a.setColor(new Color(47, 151, 245, 90));
-                a.fillRect(0, 0, w, road);
-            }
-            a.setColor(moving ? YELLOW : highlighted ? new Color(0x86E4FF) : PAINT);
-            a.fillRect(0, 5, w, 3);
-            a.fillRect(0, 5, 2, road - 6);
-            a.fillRect(w - 2, 5, 2, road - 6);
-            a.fillRect(0, road - 4, 13, 3);
-            a.fillRect(w - 13, road - 4, 13, 3);
+            for (int i = -h; i < w; i += 18) a.drawLine(i, h, i + h, 0);
+            a.dispose();
+            return;
+        }
+        if (highlighted) {
+            a.setColor(new Color(47, 151, 245, 90));
+            a.fillRect(0, 0, w, h);
+        }
+        a.setColor(moving ? YELLOW : highlighted ? new Color(0x86E4FF) : PAINT);
+        int opening = lower ? 1 : h - 4;
+        a.fillRect(0, lower ? h - 5 : 2, w, 3);
+        a.fillRect(0, 1, 2, h - 2);
+        a.fillRect(w - 2, 1, 2, h - 2);
+        a.fillRect(0, opening, 12, 3);
+        a.fillRect(w - 12, opening, 12, 3);
 
-            a.setFont(font(15, true));
-            a.drawString(status.slot().id(), 12, 25);
-            String caption = moving ? (status.isOccupied() ? "Giriş" : "Çıkış") : status.slot().size().label();
-            a.setFont(font(14, moving));
-            a.drawString(caption, w - 12 - a.getFontMetrics().stringWidth(caption), 25);
-            a.setColor(indicator);
-            a.fillOval(13, 34, 9, 9);
-            int center = road / 2 + 3;
-            if (!moving && status.isOccupied()) {
-                var vehicle = status.activeSession().vehicle();
-                vehicle(a, new ParkingMotion(mid, ParkingMotion.parkedY(h), -Math.PI / 2), h, vehicle);
-                plate(a, mid, road - 17, vehicle.plate());
-            } else if (!moving) {
-                a.setFont(font(44, true));
-                a.setColor(new Color(255, 255, 255, 145));
-                centered(a, "P", mid, center + 10);
-                a.setColor(new Color(0x88F6CD));
-                a.setFont(font(13, true));
-                centered(a, "BOŞ", mid, road - 19);
-            }
+        int baseline = lower ? h - 12 : 22;
+        a.setFont(font(w < 145 ? 12 : 14, true));
+        a.drawString(status.slot().id(), 8, baseline);
+        String caption = moving ? (status.isOccupied() ? "Giriş" : "Çıkış") : status.slot().size().label();
+        a.setFont(font(w < 150 ? 10 : 12, moving));
+        a.drawString(caption, w - 7 - a.getFontMetrics().stringWidth(caption), baseline);
+        a.setColor(indicator);
+        a.fillOval(9, lower ? h - 39 : 29, 8, 8);
+        int mid = w / 2;
+        int y = ParkingMotion.parkedY(h, lower);
+        int textY = lower ? 14 : h - 14;
+        if (!moving && status.isOccupied()) {
+            var vehicle = status.activeSession().vehicle();
+            vehicle(a, new ParkingMotion(mid, y, lower ? Math.PI / 2 : -Math.PI / 2), h, vehicle);
+            plate(a, mid, textY, vehicle.plate());
+        } else if (!moving) {
+            a.setFont(font(34, true));
+            a.setColor(new Color(255, 255, 255, 145));
+            centered(a, "P", mid, y + 11);
+            a.setColor(new Color(0x88F6CD));
+            a.setFont(font(13, true));
+            centered(a, "BOŞ", mid, textY + 4);
         }
-        // Her sıra kendi manevra şeridiyle biter.
-        a.setColor(new Color(0, 0, 0, 45));
-        a.fillRect(0, road, w, ParkingMotion.LANE);
-        a.setColor(new Color(255,255,255,65));
-        a.fillRect(0,h-4,w,2);
+        a.dispose();
+    }
+
+    static void road(Graphics g, int width, int height) {
+        Graphics2D a = smooth(g);
+        int top = ParkingMotion.bayHeight(height);
+        int lane = height - 2 * top;
+        a.setPaint(ASPHALT);
+        a.fillRect(0, top, width, lane);
+        a.setColor(new Color(0, 0, 0, 55));
+        a.fillRect(0, top, width, lane);
         a.setColor(YELLOW);
-        int y = ParkingMotion.laneCenter(h) - 1;
-        for (int x = 10; x < mid - 28; x += 31) {
-            a.fillRect(x, y, 14, 2);
-            a.fillRect(w - x - 14, y, 14, 2);
+        int y = height / 2;
+        for (int i = 0; i < 5; i++) {
+            int mid = (2 * i + 1) * width / 10;
+            for (int x = 28; x < width / 10 - 10; x += 27) {
+                a.fillRect(mid + x, y - 1, 12, 2);
+                a.fillRect(mid - x - 12, y - 1, 12, 2);
+            }
+            a.fillPolygon(new int[]{mid-16,mid+4,mid+4,mid+17,mid+4,mid+4,mid-16},
+                    new int[]{y-2,y-2,y-6,y,y+6,y+2,y+2}, 7);
         }
-        a.fillPolygon(new int[]{mid-16,mid+4,mid+4,mid+17,mid+4,mid+4,mid-16},
-                new int[]{y-1,y-1,y-5,y+1,y+7,y+3,y+3}, 7);
         a.dispose();
     }
 
@@ -109,7 +121,7 @@ final class ParkingPlan {
     }
 
     private static void plate(Graphics2D a, int x, int y, String text) {
-        a.setFont(font(15, true));
+        a.setFont(font(13, true));
         int width = a.getFontMetrics().stringWidth(text) + 20;
         a.setColor(WHITE);
         a.fillRoundRect(x - width/2, y - 11, width, 22, 5, 5);

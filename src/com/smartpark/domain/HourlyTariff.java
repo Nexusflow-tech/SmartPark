@@ -20,6 +20,12 @@ import java.util.Objects;
  */
 public record HourlyTariff(BigDecimal entryFee, BigDecimal hourlyRate) {
 
+    public static final BigDecimal LARGE_SURCHARGE = new BigDecimal("50.00");
+
+    public BigDecimal surchargeFor(VehicleSize size) {
+        return size == VehicleSize.LARGE ? LARGE_SURCHARGE : BigDecimal.ZERO.setScale(2);
+    }
+
     /** Görevlinin yanlışlıkla çok büyük bir tutar girmesine karşı üst sınır. */
     public static final BigDecimal MAX_AMOUNT = new BigDecimal("100000.00");
 
@@ -49,7 +55,7 @@ public record HourlyTariff(BigDecimal entryFee, BigDecimal hourlyRate) {
 
     public String priceSummary() {
         return "İlk saat " + firstHour().toPlainString() + " TL · Sonraki her başlayan saat "
-                + hourlyRate.toPlainString() + " TL";
+                + hourlyRate.toPlainString() + " TL · Büyük araç +" + LARGE_SURCHARGE.toPlainString() + " TL (tek sefer)";
     }
 
     /** Ücretlendirilecek saat sayısı. */

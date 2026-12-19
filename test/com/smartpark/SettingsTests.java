@@ -229,6 +229,20 @@ public final class SettingsTests {
             ParkingException e = fails(Reason.NO_ACTIVE_SESSION, () -> reopened.checkOut("06BUY03"));
             isTrue(e.getMessage().contains("çıkış yapmış"), e.getMessage());
         });
+        test("büyük araç farkı oturumda saklanır, büyük yere giren standart araç fark ödemez", () -> {
+            Path db = TempDatabases.newFile();
+            ManualClock clock = ManualClock.at("2026-12-15T09:00:00");
+            ParkingService s = sqlite(db, clock);
+            s.changeTariff(tl("175"), tl("25"));
+            s.checkIn("34BUY01", LARGE);
+            for (int i = 1; i <= 3; i++) s.checkIn("34STD0" + i, STANDARD);
+            equal(LARGE, s.checkIn("34STD04", STANDARD).slot().size(), "büyük yere taşma");
+            s.changeTariff(tl("0"), tl("10"));
+            clock.advance(Duration.ofMinutes(60));
+            ParkingService reopened = sqlite(db, clock);
+            equal(tl("250.00"), reopened.checkOut("34BUY01").fee(), "büyük araç");
+            equal(tl("200.00"), reopened.checkOut("34STD04").fee(), "standart araç");
+        });
         test("eski biçimli smartpark.db (tarife/boyut sütunları yok) açılır ve doğru ücretlenir", () -> {
             Path db = TempDatabases.newFile();
             try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + db.toAbsolutePath());
@@ -242,6 +256,8 @@ public final class SettingsTests {
                         + " '2026-12-14T09:00:00', '2026-12-14T10:00:00', '25.00')");
             }
             SmartParkApp app = SmartParkSetup.defaults().sqlite(db).build(); // gerçek kurulum sırası
+            var previous = new SqliteParkingSessionRepository(db).findLatestByPlate("06ESK02").orElseThrow();
+            equal(tl("0.00"), previous.surcharge(), "önceki büyük araç kaydı değişmez");
             equal(1, app.service().occupancy().totalOccupied(), "aktif eski kayıt");
             equal(8, app.service().occupancy().totalCapacity(), "o zamanki yerleşim");
 
