@@ -2,6 +2,7 @@ package com.smartpark.presentation.swing;
 
 import com.smartpark.application.FloorStatus.SlotStatus;
 import com.smartpark.domain.VehicleSize;
+import com.smartpark.domain.Vehicle;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -32,11 +33,12 @@ final class ParkingPlan {
         return new TexturePaint(texture, new Rectangle(0, 0, 96, 96));
     }
 
-    static void draw(Graphics g, int w, int h, SlotStatus status, Color indicator, boolean highlighted) {
+    static void draw(Graphics g, int w, int h, SlotStatus status, Color indicator, boolean highlighted,
+                     boolean moving) {
         Graphics2D a = smooth(g);
         a.setPaint(ASPHALT);
         a.fillRect(0, 0, w, h);
-        int road = h - 24;
+        int road = h - ParkingMotion.LANE;
         int mid = w / 2;
         if (status == null) {
             a.setColor(new Color(255, 207, 80, 110));
@@ -47,7 +49,7 @@ final class ParkingPlan {
                 a.setColor(new Color(47, 151, 245, 90));
                 a.fillRect(0, 0, w, road);
             }
-            a.setColor(highlighted ? new Color(0x86E4FF) : PAINT);
+            a.setColor(moving ? YELLOW : highlighted ? new Color(0x86E4FF) : PAINT);
             a.fillRect(0, 5, w, 3);
             a.fillRect(0, 5, 2, road - 6);
             a.fillRect(w - 2, 5, 2, road - 6);
@@ -56,17 +58,17 @@ final class ParkingPlan {
 
             a.setFont(font(13, true));
             a.drawString(status.slot().id(), 12, 25);
-            String size = status.slot().size().label();
-            a.setFont(font(12, false));
-            a.drawString(size, w - 12 - a.getFontMetrics().stringWidth(size), 25);
+            String caption = moving ? (status.isOccupied() ? "Giriş" : "Çıkış") : status.slot().size().label();
+            a.setFont(font(12, moving));
+            a.drawString(caption, w - 12 - a.getFontMetrics().stringWidth(caption), 25);
             a.setColor(indicator);
-            a.fillOval(mid - 4, 15, 8, 8);
+            a.fillOval(13, 32, 8, 8);
             int center = road / 2 + 3;
-            if (status.isOccupied()) {
+            if (!moving && status.isOccupied()) {
                 var vehicle = status.activeSession().vehicle();
-                car(a, mid, center, w - 30, road - 52, vehicle.size(), vehicle.plate());
-                plate(a, mid, road - 14, vehicle.plate());
-            } else {
+                vehicle(a, new ParkingMotion(mid, ParkingMotion.parkedY(h), -Math.PI / 2), h, vehicle);
+                plate(a, mid, road - 11, vehicle.plate());
+            } else if (!moving) {
                 a.setFont(font(29, true));
                 a.setColor(new Color(255, 255, 255, 145));
                 centered(a, "P", mid, center + 10);
@@ -77,15 +79,23 @@ final class ParkingPlan {
         }
         // Her sıra kendi manevra şeridiyle biter.
         a.setColor(new Color(0, 0, 0, 45));
-        a.fillRect(0, road, w, 24);
+        a.fillRect(0, road, w, ParkingMotion.LANE);
         a.setColor(YELLOW);
-        int y = road + 11;
+        int y = road + ParkingMotion.LANE / 2 - 1;
         for (int x = 10; x < mid - 28; x += 31) {
             a.fillRect(x, y, 14, 2);
             a.fillRect(w - x - 14, y, 14, 2);
         }
         a.fillPolygon(new int[]{mid-16,mid+4,mid+4,mid+17,mid+4,mid+4,mid-16},
                 new int[]{y-1,y-1,y-5,y+1,y+7,y+3,y+3}, 7);
+        a.dispose();
+    }
+
+    static void vehicle(Graphics g, ParkingMotion pose, int height, Vehicle vehicle) {
+        Graphics2D a = smooth(g);
+        a.translate(pose.x(), pose.y());
+        a.rotate(pose.angle());
+        car(a, ParkingMotion.length(height), vehicle.size(), vehicle.plate());
         a.dispose();
     }
 
@@ -105,11 +115,9 @@ final class ParkingPlan {
     }
 
     /** Gövde, cam, tavan, aynalar ve farlar 120 x 56 birimlik yerel koordinatlarda çizilir. */
-    private static void car(Graphics2D parent, int x, int y, int width, int height,
-                            VehicleSize size, String plate) {
+    private static void car(Graphics2D parent, int width, VehicleSize size, String plate) {
         Graphics2D a = (Graphics2D) parent.create();
-        a.translate(x, y);
-        double scale = Math.min(width / 120.0, height / 56.0);
+        double scale = width / 120.0;
         double length = switch (size) {
             case SMALL -> .78;
             case STANDARD -> .92;

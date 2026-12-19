@@ -2,6 +2,7 @@ package com.smartpark.presentation.swing;
 
 import com.smartpark.application.FloorStatus;
 import com.smartpark.application.FloorStatus.SlotStatus;
+import com.smartpark.domain.ParkingSession;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -20,6 +21,10 @@ final class FloorMapPanel extends JPanel {
     static final Color OCCUPIED = new Color(0xFF8883);
     private final Consumer<String> onOccupiedSlotClicked;
     private final Map<String, JPanel> tiles = new HashMap<>();
+    private final Timer timer = new Timer(16, e -> nextFrame());
+    private JPanel target;
+    private ParkingSession moving;
+    private long started;
 
     FloorMapPanel(Consumer<String> onOccupiedSlotClicked) {
         this.onOccupiedSlotClicked = onOccupiedSlotClicked;
@@ -28,6 +33,7 @@ final class FloorMapPanel extends JPanel {
     }
 
     void show(List<FloorStatus> floors) {
+        stopMotion();
         removeAll();
         tiles.clear();
         for (FloorStatus floor : floors) {
@@ -38,7 +44,17 @@ final class FloorMapPanel extends JPanel {
             head.add(label(floor.occupied() + " / " + floor.capacity() + " dolu", 13, MUTED, true), BorderLayout.EAST);
             group.add(head, BorderLayout.NORTH);
             int cols = 4;
-            JPanel row = new JPanel(new GridLayout(0, cols, 0, 0));
+            JPanel row = new JPanel(new GridLayout(0, cols, 0, 0)) {
+                @Override protected void paintChildren(Graphics g) {
+                    super.paintChildren(g);
+                    // Araç kutucuk sınırlarını aşar, bu yüzden tüm sıranın üstüne çizilir.
+                    if (target != null && target.getParent() == this && target.getWidth() > 0) {
+                        Graphics layer = g.create(0, target.getY(), getWidth(), target.getHeight());
+                        ParkingPlan.vehicle(layer, route().at(elapsedMs()), target.getHeight(), moving.vehicle());
+                        layer.dispose();
+                    }
+                }
+            };
             row.setBackground(new Color(0x354052));
             for (SlotStatus status : floor.slots()) {
                 JPanel tile = new Tile(status);
@@ -56,6 +72,52 @@ final class FloorMapPanel extends JPanel {
 
     JPanel tileFor(String slotId) {
         return tiles.get(slotId);
+    }
+
+    /** Kayıt tamamlandıktan sonra yalnızca ekrandaki geçişi oynatır. */
+    void animate(ParkingSession session) {
+        JPanel bay = tileFor(session.slot().id());
+        if (!isShowing() || bay == null) return;
+        moving = session;
+        target = bay;
+        started = System.nanoTime();
+        SwingUtilities.invokeLater(() -> {
+            if (target != bay) return; // Arada yeni bir işlem yapılmış olabilir.
+            bay.scrollRectToVisible(new Rectangle(bay.getSize()));
+            started = System.nanoTime();
+            timer.start();
+        });
+    }
+
+    private ParkingMotion.Route route() {
+        return new ParkingMotion.Route(target.getX() + target.getWidth()/2, target.getWidth(),
+                target.getHeight(), target.getParent().getWidth(), moving.isActive());
+    }
+
+    private long elapsedMs() {
+        return (System.nanoTime() - started) / 1_000_000;
+    }
+
+    private void nextFrame() {
+        if (target == null) return;
+        if (!isShowing() || elapsedMs() >= route().durationMs()) {
+            stopMotion();
+            repaint();
+            return;
+        }
+        Container row = target.getParent();
+        row.repaint(0, target.getY(), row.getWidth(), target.getHeight());
+    }
+
+    private void stopMotion() {
+        timer.stop();
+        target = null;
+        moving = null;
+    }
+
+    @Override public void removeNotify() {
+        stopMotion();
+        super.removeNotify();
     }
 
     private final class Tile extends JPanel {
@@ -94,7 +156,7 @@ final class FloorMapPanel extends JPanel {
         }
 
         @Override protected void paintComponent(Graphics g) {
-            ParkingPlan.draw(g, getWidth(), getHeight(), status, getBackground(), hover || hasFocus());
+            ParkingPlan.draw(g, getWidth(), getHeight(), status, getBackground(), hover || hasFocus(), target == this);
         }
     }
 }

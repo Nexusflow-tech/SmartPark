@@ -59,6 +59,26 @@ public final class SwingDeskTests {
     public static void run() {
         System.out.println("SwingDeskTests (headless)");
 
+        test("araç soldan yaklaşır, yerine döner, geri çıkar ve sağdan ayrılır", () -> {
+            for (int x : new int[]{90, 270, 450, 630}) {
+                var in = new ParkingMotion.Route(x, 180, 152, 720, true);
+                var out = new ParkingMotion.Route(x, 180, 152, 720, false);
+                isTrue(in.at(0).x() < 0, "soldan giriş");
+                var parked = in.at(in.durationMs());
+                equal((double) x, parked.x(), "yer merkezi");
+                equal((double) ParkingMotion.parkedY(152), parked.y(), "park derinliği");
+                equal(-Math.PI / 2, parked.angle(), "park yönü");
+                equal(parked, out.at(0), "park ve çıkış aynı konumda birleşmeli");
+                for (int t = 0; t <= ParkingMotion.TURN_MS; t += 15) {
+                    var pose = in.at(in.driveMs() + t);
+                    equal(pose, out.at(ParkingMotion.TURN_MS - t), "ters manevra");
+                    isTrue(pose.y() <= in.laneY() && pose.y() >= parked.y(), "şerit sınırı");
+                }
+                equal(out.at(ParkingMotion.TURN_MS), out.at(ParkingMotion.TURN_MS + 100), "vites geçişi");
+                isTrue(out.at(out.durationMs()).x() > 720, "sağdan çıkış");
+            }
+        });
+
         test("ekran açılışta boş otoparkı gösterir", () -> {
             ParkingDeskPanel p = newPanel();
             isTrue(text(p.occupancy).contains("Toplam 0/8"), p.occupancy.getText());

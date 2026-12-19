@@ -9,7 +9,7 @@ Bu metin ezberlemek için değil, sırayı ve söylenecek ana fikri hatırlamak 
 ## Sunumdan önce (5 dk)
 
 1. Kalıcılık demosu için kullanılmamış bir dosya adı seçin (ör. `prova.db`).
-2. `build.ps1`'i bir kez çalıştırın → son satırlarda **93 başarılı, 0 başarısız** ve **2/2 kabul** görülmeli.
+2. `build.ps1`'i bir kez çalıştırın → son satırlarda **94 başarılı, 0 başarısız** ve **2/2 kabul** görülmeli.
 3. Açık bırakılacaklar: `README.md`, `docs/architecture/architecture.md` (GitHub'da açarsanız diyagramlar çizilir),
    `docs/quality/M10-response-time.md`, Eclipse veya bir terminal.
 4. Terminal kullanacaksanız yazı tipi Consolas olsun (eski konsolda Türkçe harfler boş görünür).
@@ -33,11 +33,12 @@ Performans ve güvenlik bilerek geri planda; tek kullanıcı, tek bilgisayar.
 
 **Göster:** `SmartPark-Sunum.bat` (saat 15.12.2026 09:00'da başlar, kayıt bellekte).
 
-1. `34ABC123` Standart → Kat 1 / Yer 02'de otomobil ve plaka görünür, doluluk 1/8 (%12,5).
+1. `34ABC123` Standart → otomobil soldan gelip Kat 1 / Yer 02'ye park eder. Plakayı ve %12,5 doluluğu göster.
+   Manevrayı göstermek için yeni işlemden önce yaklaşık üç saniye bekle.
    **Söyle:** "Plandaki araçları aktif park oturumlarından çiziyoruz. Araç çıkınca yer boş görünüyor."
 2. Aynı plakayı tekrar gir → kırmızı mesaj: "zaten otoparkta".
 3. İki Büyük araç, sonra üçüncü Büyük → "uygun boş yer yok" ve boş yerlerin dökümü.
-4. **+1 saat** → plandaki `34ABC123` aracına tıkla → Çıkış Yap → **25.00 TL**. Yer tekrar boş görünür.
+4. **+1 saat** → plandaki `34ABC123` aracına tıkla → Çıkış Yap → **25.00 TL**. Araç geri çıkıp sağa ilerler.
 5. **+15 dk** → 09:00'da giren Büyük araç 75 dk sonra çıkar → 2 saat, **50.00 TL**.
    **Söyle:** "60 dakika 1 saat, 61 dakika 2 saat; saniyeler sayılmıyor. Bu sınır testlerde ayrıca var."
 6. **Kat ve Tarife Ayarları…** → giriş 10, saatlik 30 → kaydet → 10 Küçük, 15 Standart, 5 Büyük → Yeni Kat Ekle →
@@ -105,7 +106,7 @@ Her koşulu bir kez ölçtüğümü ve ekran çiziminin süreye dahil olmadığ�
 
 ## 7. Kapanış (30 sn)
 
-**Söyle:** 93 otomatik kontrol; Swing testleri pencere açmadan çalışıyor. Temiz bir klasöre GitHub'dan indirip
+**Söyle:** 94 otomatik kontrol; Swing testleri pencere açmadan çalışıyor. Temiz bir klasöre GitHub'dan indirip
 yalnızca README'deki adımlarla çalıştırma denendi. Bilinen sınırlamalar belgelerde yazılı:
 iki pencere aynı dosyayı aynı anda kullanırsa ayarlar birbirinin üzerine yazabilir; elektrik kesintisi denenmedi.
 

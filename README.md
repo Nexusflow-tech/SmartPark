@@ -6,11 +6,16 @@ Software Design and Architecture dönem projesi · Son teslim: **18 Aralık 2026
 
 > **Durum (saat kontrolü eklenmiş sürüm):** Konsol çekirdeği, iki tahsis stratejisi, Swing görevli ekranı ve SQLite kalıcı
 > kaydı çalışıyor; katlar, kat başına yer sayıları ve tarife (giriş ücreti dahil) görevli ekranından ayarlanıyor.
-> 93/93 kontrol geçiyor. M10 ölçüldü; mimari belge, ADR ve diyagramlar yazıldı.
+> 94/94 kontrol geçiyor. M10 ölçüldü; mimari belge, ADR ve diyagramlar yazıldı.
 > Önceki sürümle (`a756c2f`) temiz kurulum testi tekrarlandı ve geçti ([kayıt](docs/evidence/clean-install.md)).
 > Sunum metni: [docs/presentation/sunum-metni.md](docs/presentation/sunum-metni.md). Bu bilgisayarda yapılamayan tek kontrol: Eclipse'e içe aktarma.
 
 ![Swing görevli ekranı](docs/images/swing-desk.png)
+
+![Araç şeritten yaklaşır, 1-02'ye park eder ve çıkışta geri manevrayla şeride döner](docs/images/parking-motion.gif)
+
+Hareket yalnızca başarılı kayıttan sonra oynatılır. Doluluk hemen güncellenir.
+Yeni bir işlem veya ayar değişikliği sırasında önceki animasyon kesilir ve güncel plan gösterilir.
 
 Üstteki kartlar kapasiteyi, boş ve dolu yer sayısını ve doluluk oranını gösterir.
 Giriş için plaka ve araç boyutu seçilir. Çıkış için dolu bir yere tıklayabilir
@@ -213,7 +218,7 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
 
 ## 4. Demo sırası (sunum için)
 
-1. `AllTests` → **93 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
+1. `AllTests` → **94 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
 2. **Swing, `--demo`** (saat 15.12.2026 09:00):
    `34ABC123` Standart → *Kat 1 / Yer 02*, planda araç ve plaka görünür, doluluk 1/8 →
    aynı plakayı tekrar gir → kırmızı hata mesajı →

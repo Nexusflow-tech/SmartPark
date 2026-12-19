@@ -94,6 +94,7 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
                     + " → " + r.slot().id());
             entryPlate.setText("");
             refresh();
+            floorMap.animate(r.session());
         } catch (ParkingException e) {
             showError(e.getMessage());
             entryPlate.selectAll();
@@ -116,6 +117,7 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
                     + " ← " + r.session().slot().id() + "  " + r.fee().toPlainString() + " TL");
             exitPlate.setText("");
             refresh();
+            floorMap.animate(r.session());
         } catch (ParkingException e) {
             showError(e.getMessage());
             exitPlate.selectAll();
