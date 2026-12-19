@@ -22,7 +22,8 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
+import java.awt.Color;
+import static com.smartpark.presentation.swing.Theme.*;
 import java.awt.GridLayout;
 import java.math.BigDecimal;
 import java.util.List;
@@ -42,9 +43,9 @@ final class SettingsPanel extends JPanel {
     private final ParkingService service;
     private final Runnable onChanged;
 
-    final JTextField entryFee = new JTextField(8);
-    final JTextField hourlyRate = new JTextField(8);
-    final JButton saveTariff = new JButton("Tarifeyi Kaydet");
+    final JTextField entryFee = field("0.00 TL");
+    final JTextField hourlyRate = field("0.00 TL");
+    final JButton saveTariff = button("Tarifeyi Kaydet", BLUE, WHITE);
 
     final DefaultTableModel floorsModel = new DefaultTableModel(COLUMNS, 0) {
         @Override
@@ -56,9 +57,9 @@ final class SettingsPanel extends JPanel {
     final JSpinner small = counter();
     final JSpinner standard = counter();
     final JSpinner large = counter();
-    final JButton addFloor = new JButton("Yeni Kat Ekle");
-    final JButton updateFloor = new JButton("Seçili Katı Güncelle");
-    final JButton removeFloor = new JButton("Seçili Katı Sil");
+    final JButton addFloor = button("Yeni Kat Ekle", BLUE, WHITE);
+    final JButton updateFloor = button("Seçili Katı Güncelle", INK, WHITE);
+    final JButton removeFloor = button("Seçili Katı Sil", FloorMapPanel.OCCUPIED, RED);
     final JLabel message = new JLabel(" ");
 
     /** @param onChanged başarılı her değişiklikten sonra çağrılır (ana ekranı yenilemek için) */
@@ -66,10 +67,13 @@ final class SettingsPanel extends JPanel {
         this.service = service;
         this.onChanged = onChanged;
         setLayout(new BorderLayout(0, 10));
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        setBackground(BG);
+        setBorder(BorderFactory.createEmptyBorder(16, 16, 10, 16));
         add(tariffPanel(), BorderLayout.NORTH);
         add(floorsPanel(), BorderLayout.CENTER);
-        message.setFont(message.getFont().deriveFont(Font.BOLD, 13f));
+        message.setFont(font(13, true));
+        message.setForeground(MUTED);
+        message.setText("Yer sayılarını düzenlemek için tablodan bir kat seçin.");
         message.setPreferredSize(new Dimension(560, 40));
         add(message, BorderLayout.SOUTH);
 
@@ -155,52 +159,73 @@ final class SettingsPanel extends JPanel {
     // --- yerleşim ---
 
     private JPanel tariffPanel() {
-        JPanel fields = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        fields.add(new JLabel("Giriş ücreti (TL)"));
+        JPanel fields = panel(new FlowLayout(FlowLayout.LEFT, 7, 0));
+        fields.add(label("Giriş ücreti (TL)", 13, INK, true));
         fields.add(entryFee);
-        fields.add(new JLabel("Saatlik ücret (TL)"));
+        fields.add(label("Saatlik ücret (TL)", 13, INK, true));
         fields.add(hourlyRate);
         fields.add(saveTariff);
-        JLabel note = new JLabel("Ücret = giriş ücreti + başlayan her saat × saatlik ücret (en az 1 saat). "
-                + "Giriş ücreti yoksa 0 yazın. Yeni tarife yalnızca bundan sonra giren araçlara uygulanır.");
-        note.setFont(note.getFont().deriveFont(Font.PLAIN, 11f));
-        JPanel p = new JPanel(new GridLayout(0, 1, 0, 4));
-        p.setBorder(BorderFactory.createTitledBorder("Tarife"));
+        JPanel p = card(new BorderLayout(0, 10), 16);
+        JLabel title = label("Ücret tarifesi", 18, INK, true);
+        title.setIcon(new Glyph(Symbol.HISTORY, BLUE, 20));
+        title.setIconTextGap(9);
+        p.add(title, BorderLayout.NORTH);
         p.add(fields);
-        p.add(note);
+        p.add(label("En az bir saat ücret alınır. Değişiklikler yalnızca yeni girişler için geçerlidir.",
+                13, MUTED, false), BorderLayout.SOUTH);
         return p;
     }
 
     private JPanel floorsPanel() {
         floors.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        floors.setPreferredScrollableViewportSize(new Dimension(560, 160));
+        floors.setPreferredScrollableViewportSize(new Dimension(690, 122));
+        floors.setRowHeight(35);
+        floors.setFont(font(14, false));
+        floors.setForeground(INK);
+        floors.setShowVerticalLines(false);
+        floors.setGridColor(LINE);
+        floors.setSelectionBackground(new Color(0xE9F0FF));
+        floors.setSelectionForeground(BLUE);
+        var centered = new javax.swing.table.DefaultTableCellRenderer();
+        centered.setHorizontalAlignment(JLabel.CENTER);
+        floors.setDefaultRenderer(Object.class, centered);
+        var header = new javax.swing.table.DefaultTableCellRenderer();
+        header.setBackground(INK);
+        header.setForeground(WHITE);
+        header.setHorizontalAlignment(JLabel.CENTER);
+        header.setBorder(BorderFactory.createEmptyBorder(8, 0, 8, 0));
+        floors.getTableHeader().setFont(font(13, true));
+        floors.getTableHeader().setDefaultRenderer(header);
+        floors.getTableHeader().setReorderingAllowed(false);
 
-        JPanel counts = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        counts.add(new JLabel("Küçük"));
+        JPanel counts = panel(new FlowLayout(FlowLayout.LEFT, 9, 0));
+        counts.add(label("Küçük", 13, INK, true));
         counts.add(small);
-        counts.add(new JLabel("Standart"));
+        counts.add(label("Standart", 13, INK, true));
         counts.add(standard);
-        counts.add(new JLabel("Büyük"));
+        counts.add(label("Büyük", 13, INK, true));
         counts.add(large);
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel buttons = panel(new GridLayout(1, 3, 10, 0));
         buttons.add(addFloor);
         buttons.add(updateFloor);
         buttons.add(removeFloor);
 
-        JLabel note = new JLabel("Yerler küçükten büyüğe numaralanır. Bir kat yalnızca içinde araç yokken "
-                + "güncellenebilir veya silinebilir; yeni kat her zaman eklenebilir.");
-        note.setFont(note.getFont().deriveFont(Font.PLAIN, 11f));
-
-        JPanel south = new JPanel(new GridLayout(0, 1, 0, 4));
-        south.add(counts);
+        JPanel south = panel(new BorderLayout(0, 12));
+        south.add(counts, BorderLayout.NORTH);
         south.add(buttons);
-        south.add(note);
+        south.add(label("Yalnızca boş katlar güncellenebilir veya silinebilir. Yeni kat eklemek için yer sayılarını girin.",
+                13, MUTED, false), BorderLayout.SOUTH);
 
-        JPanel p = new JPanel(new BorderLayout(0, 6));
-        p.setBorder(BorderFactory.createTitledBorder("Katlar ve park yerleri"));
+        JPanel p = card(new BorderLayout(0, 12), 16);
+        JLabel title = label("Katlar ve park yerleri", 18, INK, true);
+        title.setIcon(new Glyph(Symbol.LAYERS, BLUE, 21));
+        title.setIconTextGap(9);
+        p.add(title, BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(floors);
-        scroll.setColumnHeaderView(floors.getTableHeader()); // başlık satırı her durumda görünsün
+        scroll.setBorder(BorderFactory.createLineBorder(LINE));
+        scroll.getViewport().setBackground(WHITE);
+        scroll.setColumnHeaderView(floors.getTableHeader());
         p.add(scroll, BorderLayout.CENTER);
         p.add(south, BorderLayout.SOUTH);
         return p;
@@ -263,6 +288,9 @@ final class SettingsPanel extends JPanel {
     private static JSpinner counter() {
         JSpinner s = new JSpinner(new SpinnerNumberModel(0, 0, ParkingFloor.MAX_SLOTS, 1));
         ((JSpinner.DefaultEditor) s.getEditor()).getTextField().setColumns(4);
+        s.setFont(font(15, true));
+        s.setPreferredSize(new Dimension(105, 32));
+        s.setBorder(BorderFactory.createLineBorder(LINE));
         return s;
     }
 
@@ -287,6 +315,6 @@ final class SettingsPanel extends JPanel {
 
     private static String html(String text) {
         String safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-        return "<html><body style='width:540px'>" + safe + "</body></html>";
+        return "<html><body style='width:510px'>" + safe + "</body></html>";
     }
 }

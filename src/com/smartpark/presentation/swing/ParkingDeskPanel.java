@@ -9,25 +9,10 @@ import com.smartpark.domain.HourlyTariff;
 import com.smartpark.domain.ParkingException;
 import com.smartpark.domain.VehicleSize;
 
-import javax.swing.BorderFactory;
-import javax.swing.DefaultListCellRenderer;
-import javax.swing.DefaultListModel;
-import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JDialog;
-import javax.swing.JLabel;
-import javax.swing.JList;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTextField;
-import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Font;
-import java.awt.GridLayout;
-import java.awt.Window;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+import static com.smartpark.presentation.swing.Theme.*;
 import java.time.Duration;
 import java.time.format.DateTimeFormatter;
 
@@ -37,7 +22,7 @@ import java.time.format.DateTimeFormatter;
  * servisi çağırır ve sonucu gösterir.
  */
 @SuppressWarnings("serial") // Swing paneli; serileştirilmez
-public final class ParkingDeskPanel extends JPanel {
+public final class ParkingDeskPanel extends JPanel implements Scrollable {
 
     static final Color OK_COLOR = new Color(0x1B6E2B);
     static final Color ERROR_COLOR = new Color(0xB00020);
@@ -46,15 +31,15 @@ public final class ParkingDeskPanel extends JPanel {
     private final ParkingService service;
     private final String storageDescription;
 
-    final JTextField entryPlate = new JTextField(10);
-    final JComboBox<VehicleSize> entrySize = new JComboBox<>(VehicleSize.values());
-    final JButton entryButton = new JButton("Giriş Yap");
-    final JTextField exitPlate = new JTextField(10);
-    final JButton exitButton = new JButton("Çıkış Yap");
+    final JTextField entryPlate = field("Örn. 34 ABC 123");
+    final SizeSelector entrySize = new SizeSelector();
+    final JButton entryButton = button("Giriş Yap", BLUE, WHITE);
+    final JTextField exitPlate = field("Örn. 34 ABC 123");
+    final JButton exitButton = button("Çıkış Yap", INK, WHITE);
     final JLabel message = new JLabel(" ");
     final JLabel occupancy = new JLabel();
     final JLabel tariffInfo = new JLabel();
-    final JButton settingsButton = new JButton("Kat ve Tarife Ayarları…");
+    final JButton settingsButton = button("Kat ve Tarife Ayarları", new Color(0x304564), WHITE);
     final DefaultListModel<String> log = new DefaultListModel<>();
     final FloorMapPanel floorMap;
 
@@ -70,16 +55,17 @@ public final class ParkingDeskPanel extends JPanel {
             exitPlate.requestFocusInWindow();
         });
 
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        setLayout(new BorderLayout());
+        setBackground(BG);
         add(header(), BorderLayout.NORTH);
-        add(forms(), BorderLayout.WEST);
-        JScrollPane mapScroll = new JScrollPane(floorMap);
-        mapScroll.setBorder(BorderFactory.createEmptyBorder());
-        mapScroll.getVerticalScrollBar().setUnitIncrement(16);
-        mapScroll.setPreferredSize(new Dimension(830, 330));
-        add(mapScroll, BorderLayout.CENTER);
-        add(footer(), BorderLayout.SOUTH);
+        JPanel body = panel(new BorderLayout(16, 14));
+        body.setBorder(new EmptyBorder(16, 22, 9, 22));
+        body.add(summary(), BorderLayout.NORTH);
+        body.add(forms(), BorderLayout.WEST);
+        body.add(map());
+        body.add(footer(), BorderLayout.SOUTH);
+        add(body);
+        setPreferredSize(new Dimension(1180, 796));
 
         entryButton.addActionListener(e -> onEntry());
         entryPlate.addActionListener(e -> onEntry()); // Enter tuşu
@@ -90,11 +76,19 @@ public final class ParkingDeskPanel extends JPanel {
         refresh();
     }
 
+    public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+    public int getScrollableUnitIncrement(Rectangle r, int orientation, int direction) { return 24; }
+    public int getScrollableBlockIncrement(Rectangle r, int orientation, int direction) {
+        return orientation == SwingConstants.VERTICAL ? r.height : r.width;
+    }
+    public boolean getScrollableTracksViewportWidth() { return getParent() != null && getParent().getWidth() >= 1020; }
+    public boolean getScrollableTracksViewportHeight() { return getParent() != null && getParent().getHeight() >= 796; }
+
     // --- olaylar ---
 
     void onEntry() {
         try {
-            EntryResult r = service.checkIn(entryPlate.getText(), (VehicleSize) entrySize.getSelectedItem());
+            EntryResult r = service.checkIn(entryPlate.getText(), entrySize.getSelectedItem());
             showOk("GİRİŞ  " + r.session().vehicle().plate() + "  →  " + r.slot().describe());
             log(HHMM.format(r.session().entryTime()) + "  GİRİŞ  " + r.session().vehicle().plate()
                     + " → " + r.slot().id());
@@ -134,82 +128,233 @@ public final class ParkingDeskPanel extends JPanel {
     /** Doluluk ve kat görünümünü servisteki güncel durumdan yeniden çizer. */
     void refresh() {
         OccupancyReport report = service.occupancy();
-        String gap = "&nbsp;&nbsp;·&nbsp;&nbsp;"; // HTML art arda boşlukları birleştirir
-        StringBuilder sb = new StringBuilder("Doluluk:&nbsp;&nbsp;");
-        for (OccupancyReport.FloorOccupancy f : report.floors()) {
-            sb.append("Kat ").append(f.floorNumber()).append(' ')
-                    .append(f.occupied()).append('/').append(f.capacity()).append(gap);
+        int total = report.totalCapacity();
+        int busy = report.totalOccupied();
+        capacity.setText(String.valueOf(total));
+        available.setText(String.valueOf(total - busy));
+        taken.setText(String.valueOf(busy));
+        var format = java.text.NumberFormat.getPercentInstance(java.util.Locale.forLanguageTag("tr-TR"));
+        format.setMaximumFractionDigits(2);
+        percent.setText(format.format((double) busy / total));
+        StringBuilder detail = new StringBuilder("Toplam " + busy + "/" + total);
+        if (report.floors().size() <= 3) {
+            for (OccupancyReport.FloorOccupancy f : report.floors()) {
+                detail.append("     ·     Kat ").append(f.floorNumber()).append(' ')
+                        .append(f.occupied()).append('/').append(f.capacity());
+            }
         }
-        sb.append("Toplam ").append(report.totalOccupied()).append('/').append(report.totalCapacity());
-        occupancy.setText("<html><body style='width:800px'>" + sb + "</body></html>");
-        tariffInfo.setText("Tahsis: " + service.allocationStrategy().name() + "   ·   Tarife (yeni girişler): "
+        occupancy.setText(detail.toString());
+        tariffInfo.setText(service.allocationStrategy().name() + "     •     Yeni girişler için "
                 + service.tariff().describe());
+        tariffInfo.setToolTipText(tariffInfo.getText());
         floorMap.show(service.floorStatus());
     }
 
     // --- yerleşim ---
 
+    final JLabel capacity = label("", 26, INK, true);
+    final JLabel available = label("", 26, GREEN, true);
+    final JLabel taken = label("", 26, RED, true);
+    final JLabel percent = label("", 26, BLUE, true);
+    private final JPanel tools = panel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+    private final JLabel resultTitle = heading("İşlem sonucu", Symbol.HISTORY);
+    private final JList<String> logList = new JList<>(log);
+    private final JScrollPane historyScroll = scrollPane(logList);
+    private final JLabel emptyLog = label("Henüz işlem yapılmadı.", 13, MUTED, false);
+
+    void addClock(DemoClockBar bar) {
+        tools.add(bar, 0);
+    }
+
     private JPanel header() {
-        JPanel p = new JPanel(new GridLayout(0, 1, 0, 2));
-        JLabel title = new JLabel("SmartPark — Görevli Ekranı");
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 18f));
-        JLabel storage = new JLabel("Kayıt: " + storageDescription);
-        storage.setFont(storage.getFont().deriveFont(Font.PLAIN, 11f));
-        occupancy.setFont(occupancy.getFont().deriveFont(Font.BOLD, 14f));
-        p.add(title);
-        p.add(tariffInfo);
-        p.add(storage);
-        p.add(occupancy);
+        JPanel bar = new JPanel(new BorderLayout());
+        bar.setBackground(INK);
+        bar.setBorder(new EmptyBorder(13, 23, 13, 13));
+        JLabel logo = label("SmartPark", 23, WHITE, true);
+        logo.setIcon(new Glyph(Symbol.PARK, new Color(0x74DFFF), 34));
+        logo.setIconTextGap(9);
+        bar.add(logo, BorderLayout.WEST);
+        settingsButton.setIcon(new Glyph(Symbol.SETTINGS, WHITE, 18));
+        tools.add(settingsButton);
+        bar.add(tools, BorderLayout.EAST);
+        return bar;
+    }
+
+    private JPanel metric(String title, JLabel value, Symbol symbol, Color color, int tint) {
+        JPanel p = card(new BorderLayout(14, 0), 12);
+        JPanel icon = panel(new GridBagLayout());
+        icon.setPreferredSize(new Dimension(55, 50));
+        JLabel badge = new JLabel(new Glyph(symbol, color, 25)) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D a = smooth(g);
+                a.setColor(new Color(tint));
+                a.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
+                a.dispose();
+                super.paintComponent(g);
+            }
+        };
+        badge.setBorder(new EmptyBorder(11, 11, 11, 11));
+        icon.add(badge);
+        p.add(icon, BorderLayout.WEST);
+        JPanel words = panel(new BorderLayout());
+        words.add(label(title, 13, MUTED, true), BorderLayout.NORTH);
+        words.add(value);
+        p.add(words);
         return p;
+    }
+
+    private JPanel summary() {
+        JPanel p = panel(new GridLayout(1, 4, 14, 0));
+        p.add(metric("Toplam kapasite", capacity, Symbol.PARK, BLUE, 0xE9F0FF));
+        p.add(metric("Boş yer", available, Symbol.CHECK, GREEN, 0xDDF8EE));
+        p.add(metric("Dolu yer", taken, Symbol.CAR, RED, 0xFFE7EC));
+        p.add(metric("Doluluk oranı", percent, Symbol.CHART, new Color(0x7242CC), 0xF1EBFF));
+        return p;
+    }
+
+    private static JLabel heading(String text, Symbol symbol) {
+        JLabel l = label(text, 18, INK, true);
+        l.setIcon(new Glyph(symbol, BLUE, 21));
+        l.setIconTextGap(9);
+        return l;
+    }
+
+    private JPanel map() {
+        JPanel p = card(new BorderLayout(0, 4), 17);
+        JPanel head = panel(new BorderLayout());
+        head.add(heading("Kat görünümü", Symbol.LAYERS), BorderLayout.WEST);
+        occupancy.setForeground(MUTED);
+        occupancy.setFont(font(13, true));
+        head.add(occupancy, BorderLayout.EAST);
+        p.add(head, BorderLayout.NORTH);
+        JScrollPane scroll = scrollPane(floorMap);
+        scroll.setBorder(null);
+        scroll.getVerticalScrollBar().setUnitIncrement(35);
+        scroll.setPreferredSize(new Dimension(680, 300));
+        p.add(scroll);
+        tariffInfo.setFont(font(12, false));
+        tariffInfo.setForeground(MUTED);
+        p.add(tariffInfo, BorderLayout.SOUTH);
+        return p;
+    }
+
+    static final class SizeSelector extends JPanel {
+        private final java.util.Map<VehicleSize, JToggleButton> buttons = new java.util.EnumMap<>(VehicleSize.class);
+
+        SizeSelector() {
+            super(new GridLayout(1, 3, 5, 0));
+            setOpaque(false);
+            ButtonGroup group = new ButtonGroup();
+            for (VehicleSize size : VehicleSize.values()) {
+                JToggleButton option = new JToggleButton(size.label()) {
+                    @Override protected void paintComponent(Graphics g) {
+                        Graphics2D a = smooth(g);
+                        boolean active = isSelected();
+                        a.setColor(active || getModel().isRollover() ? new Color(0xE9F0FF) : BG);
+                        a.fillRoundRect(0, 0, getWidth(), getHeight(), 11, 11);
+                        a.setColor(active || hasFocus() ? BLUE : LINE);
+                        a.drawRoundRect(0, 0, getWidth()-1, getHeight()-1, 11, 11);
+                        a.dispose();
+                        super.paintComponent(g);
+                    }
+                };
+                option.setUI(new javax.swing.plaf.basic.BasicToggleButtonUI());
+                option.setOpaque(false);
+                option.setContentAreaFilled(false);
+                option.setRolloverEnabled(true);
+                option.setBorder(new EmptyBorder(8, 1, 8, 1));
+                option.setFont(font(13, true));
+                option.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                option.addItemListener(e -> option.setForeground(option.isSelected() ? BLUE : MUTED));
+                option.setForeground(MUTED);
+                group.add(option);
+                buttons.put(size, option);
+                add(option);
+            }
+            setSelectedItem(VehicleSize.STANDARD);
+        }
+
+        VehicleSize getSelectedItem() {
+            for (var entry : buttons.entrySet()) {
+                if (entry.getValue().isSelected()) return entry.getKey();
+            }
+            throw new IllegalStateException("Araç boyutu seçilmedi.");
+        }
+
+        void setSelectedItem(VehicleSize size) {
+            buttons.get(size).setSelected(true);
+        }
     }
 
     private JPanel forms() {
-        entrySize.setRenderer(new DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
-                                                          boolean selected, boolean focus) {
-                super.getListCellRendererComponent(list, value, index, selected, focus);
-                setText(((VehicleSize) value).label());
-                return this;
-            }
-        });
-        entrySize.setSelectedItem(VehicleSize.STANDARD);
+        JPanel entry = card(new BorderLayout(0, 12), 17);
+        entry.add(heading("Araç girişi", Symbol.IN), BorderLayout.NORTH);
+        JPanel fields = panel(new GridLayout(2, 1, 0, 10));
+        fields.add(labeled("Plaka", entryPlate));
+        fields.add(labeled("Araç boyutu", entrySize));
+        entry.add(fields);
+        entryButton.setIcon(new Glyph(Symbol.IN, WHITE, 17));
+        entry.add(entryButton, BorderLayout.SOUTH);
 
-        JPanel entry = new JPanel(new GridLayout(0, 1, 4, 4));
-        entry.setBorder(BorderFactory.createTitledBorder("Araç girişi"));
-        entry.add(new JLabel("Plaka"));
-        entry.add(entryPlate);
-        entry.add(new JLabel("Boyut"));
-        entry.add(entrySize);
-        entry.add(entryButton);
+        JPanel exit = card(new BorderLayout(0, 12), 17);
+        exit.add(heading("Araç çıkışı", Symbol.OUT), BorderLayout.NORTH);
+        JPanel selection = panel(new BorderLayout(0, 5));
+        selection.add(labeled("Plaka", exitPlate));
+        selection.add(label("Dolu bir yere tıklayarak da seçebilirsiniz.", 12, MUTED, false), BorderLayout.SOUTH);
+        exit.add(selection);
+        exitButton.setIcon(new Glyph(Symbol.OUT, WHITE, 17));
+        exit.add(exitButton, BorderLayout.SOUTH);
 
-        JPanel exit = new JPanel(new GridLayout(0, 1, 4, 4));
-        exit.setBorder(BorderFactory.createTitledBorder("Araç çıkışı"));
-        exit.add(new JLabel("Plaka (veya dolu yere tıklayın)"));
-        exit.add(exitPlate);
-        exit.add(exitButton);
-
-        JPanel column = new JPanel(new BorderLayout(0, 10));
+        JPanel column = panel(new BorderLayout(0, 14));
         column.add(entry, BorderLayout.NORTH);
-        column.add(exit, BorderLayout.CENTER);
-        column.add(settingsButton, BorderLayout.SOUTH);
+        JPanel lower = panel(new BorderLayout());
+        lower.add(exit, BorderLayout.NORTH);
+        column.add(lower, BorderLayout.CENTER);
+        column.setPreferredSize(new Dimension(304, entry.getPreferredSize().height + exit.getPreferredSize().height + 14));
         return column;
     }
 
-    private JPanel footer() {
-        message.setFont(message.getFont().deriveFont(Font.BOLD, 14f));
-        message.setPreferredSize(new Dimension(700, 44));
-        JList<String> logList = new JList<>(log);
-        logList.setVisibleRowCount(5);
-        JScrollPane scroll = new JScrollPane(logList);
-        scroll.setBorder(BorderFactory.createTitledBorder("İşlem geçmişi (bu oturum)"));
-
-        JPanel p = new JPanel(new BorderLayout(0, 6));
-        JPanel msg = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        msg.add(message);
-        p.add(msg, BorderLayout.NORTH);
-        p.add(scroll, BorderLayout.CENTER);
+    private JPanel labeled(String text, JComponent input) {
+        JPanel p = panel(new BorderLayout(0, 5));
+        JLabel l = label(text, 13, MUTED, true);
+        l.setLabelFor(input);
+        p.add(l, BorderLayout.NORTH);
+        p.add(input);
         return p;
+    }
+
+    private JPanel footer() {
+        JPanel p = card(new BorderLayout(16, 6), 14);
+        JPanel result = panel(new BorderLayout(0, 4));
+        result.add(resultTitle, BorderLayout.NORTH);
+        message.setText("Başlamak için plaka girin veya dolu bir yer seçin.");
+        message.setFont(font(14, true));
+        message.setForeground(MUTED);
+
+        JScrollPane feedback = scrollPane(message);
+        feedback.getViewport().setBackground(WHITE);
+        feedback.setPreferredSize(new Dimension(450, 63));
+        result.add(feedback);
+        p.add(result);
+
+        JPanel history = panel(new BorderLayout(0, 4));
+        history.add(heading("Son işlemler", Symbol.HISTORY), BorderLayout.NORTH);
+        logList.setFont(font(13, false));
+        logList.setForeground(INK);
+        logList.setFixedCellHeight(21);
+        historyScroll.setPreferredSize(new Dimension(390, 63));
+        history.add(emptyLog);
+        history.add(historyScroll, BorderLayout.EAST);
+        historyScroll.setVisible(false);
+        history.setPreferredSize(new Dimension(392, 92));
+        p.add(history, BorderLayout.EAST);
+
+        JLabel storage = label(storageDescription, 12, MUTED, false);
+        storage.setToolTipText(storageDescription);
+        JPanel bottom = panel(new BorderLayout(0, 6));
+        bottom.add(p);
+        bottom.add(storage, BorderLayout.SOUTH);
+        return bottom;
     }
 
     /** Ayarlar penceresi: kapanana kadar ana ekran beklenir; her değişiklikten sonra ana ekran yenilenir. */
@@ -217,6 +362,7 @@ public final class ParkingDeskPanel extends JPanel {
         Window owner = javax.swing.SwingUtilities.getWindowAncestor(this);
         JDialog dialog = new JDialog(owner, "SmartPark — Kat ve Tarife Ayarları", JDialog.ModalityType.APPLICATION_MODAL);
         dialog.setContentPane(new SettingsPanel(service, this::refresh));
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dialog.pack();
         dialog.setLocationRelativeTo(owner);
         dialog.setVisible(true);
@@ -225,23 +371,28 @@ public final class ParkingDeskPanel extends JPanel {
     // --- yardımcılar ---
 
     private void showOk(String text) {
+        resultTitle.setIcon(new Glyph(Symbol.CHECK, GREEN, 21));
         message.setForeground(OK_COLOR);
         message.setText(html(text));
     }
 
     private void showError(String text) {
+        resultTitle.setIcon(new Glyph(Symbol.ALERT, RED, 21));
         message.setForeground(ERROR_COLOR);
         message.setText(html("Yapılamadı: " + text));
     }
 
     private void log(String line) {
-        log.add(0, line); // en yeni üstte
+        emptyLog.setVisible(false);
+        historyScroll.setVisible(true);
+        log.add(0, line);
+        logList.ensureIndexIsVisible(0); // en yeni üstte
     }
 
     /** Uzun mesajlar satır kaydırılsın diye HTML; kullanıcı girdisi kaçışlanır. */
     private static String html(String text) {
         String safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-        return "<html><body style='width:680px'>" + safe + "</body></html>";
+        return "<html><body style='width:365px'>" + safe + "</body></html>";
     }
 
     private static String duration(Duration d) {

@@ -5,9 +5,10 @@ import com.smartpark.bootstrap.SmartParkSetup;
 
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
-import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
-import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.GraphicsEnvironment;
 
 /**
  * Swing giriş noktası. Seçenekler {@link SmartParkSetup#fromArgs} ile aynıdır:
@@ -38,13 +39,19 @@ public final class SmartParkSwingApp {
         SwingUtilities.invokeLater(() -> {
             JFrame frame = new JFrame("SmartPark — Görevli Ekranı");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            JPanel root = new JPanel(new BorderLayout());
-            ready.demoClock().ifPresent(clock -> root.add(new DemoClockBar(clock), BorderLayout.NORTH));
-            root.add(new ParkingDeskPanel(ready.service(), ready.storageDescription()), BorderLayout.CENTER);
-            frame.setContentPane(root);
+            ParkingDeskPanel desk = new ParkingDeskPanel(ready.service(), ready.storageDescription());
+            ready.demoClock().ifPresent(clock -> desk.addClock(new DemoClockBar(clock)));
+            JScrollPane view = new JScrollPane(desk);
+            view.setBorder(null);
+            view.getVerticalScrollBar().setUnitIncrement(24);
+            frame.setContentPane(view);
             frame.pack();
+            var screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+            frame.setSize(new Dimension(Math.min(frame.getWidth(), screen.width),
+                    Math.min(frame.getHeight(), screen.height)));
             frame.setLocationRelativeTo(null);
             frame.setVisible(true);
+            desk.entryPlate.requestFocusInWindow();
         });
     }
 }

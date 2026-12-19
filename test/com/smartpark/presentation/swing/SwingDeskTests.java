@@ -58,6 +58,10 @@ public final class SwingDeskTests {
             equal(ParkingDeskPanel.OK_COLOR, p.message.getForeground(), "başarı rengi");
             isTrue(text(p.occupancy).contains("Kat 1 1/4") && text(p.occupancy).contains("Toplam 1/8"), p.occupancy.getText());
             equal(FloorMapPanel.OCCUPIED, p.floorMap.tileFor("1-02").getBackground(), "1-02 dolu renk");
+            equal("8", p.capacity.getText(), "toplam kapasite");
+            equal("7", p.available.getText(), "boş yer");
+            equal("1", p.taken.getText(), "dolu yer");
+            equal("%12,5", p.percent.getText(), "doluluk oranı");
             equal("", p.entryPlate.getText(), "alan temizlendi");
             equal(1, p.log.size(), "işlem geçmişi");
         });
@@ -95,6 +99,8 @@ public final class SwingDeskTests {
             isTrue(m.contains("2 saat") && m.contains("50.00 TL"), m);
             isTrue(text(p.occupancy).contains("Toplam 0/8"), p.occupancy.getText());
             equal(FloorMapPanel.FREE, p.floorMap.tileFor("1-02").getBackground(), "1-02 boş renk");
+            equal("8", p.available.getText(), "çıkış sonrası boş yer");
+            equal("%0", p.percent.getText(), "çıkış sonrası oran");
         });
 
         test("bilinmeyen plaka çıkışı açıklayıcı hata verir", () -> {
@@ -112,6 +118,10 @@ public final class SwingDeskTests {
             javax.swing.JPanel tile = p.floorMap.tileFor("1-02");
             tile.dispatchEvent(new MouseEvent(tile, MouseEvent.MOUSE_CLICKED, 0, 0, 5, 5, 1, false));
             equal("34ABC123", p.exitPlate.getText(), "çıkış alanı");
+            p.exitPlate.setText("");
+            Object binding = tile.getInputMap().get(javax.swing.KeyStroke.getKeyStroke("ENTER"));
+            tile.getActionMap().get(binding).actionPerformed(null);
+            equal("34ABC123", p.exitPlate.getText(), "klavyeden yer seçimi");
         });
 
         test("HTML/özel karakterli geçersiz girdi güvenle gösterilir", () -> {

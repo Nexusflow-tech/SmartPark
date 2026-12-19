@@ -143,3 +143,17 @@ Başka hiçbir kod, ayar veya ölçüm parametresi değiştirilmedi.
 - Geçmiş veriler sentetik (düzenli aralıklarla, tüm yerlere dağıtılmış).
 - Hata yolundaki `findLatestByPlate` sorgusu da tablo taraması yapıyor (plan: `SCAN` + geçici sıralama);
   yalnızca "aktif kaydı olmayan plaka" hata mesajında çalışır, bu senaryoda ölçülmedi ve değiştirilmedi.
+
+## 6. Swing arayüzü yenilendikten sonra doğrulama
+
+Windows 11 ve Oracle JDK 25.0.2 ile geçici SQLite dosyasında 36.500 kapanmış oturum kullanıldı.
+20 ısınma işlemi dışarıda bırakıldı. 200 giriş ve 200 çıkışın hepsi başarılı oldu.
+
+| İşlem | p50 (ms) | p95 (ms) | En uzun (ms) |
+|---|---:|---:|---:|
+| Giriş | 19,03 | 28,14 | 55,73 |
+| Çıkış | 16,42 | 23,85 | 39,64 |
+
+Her iki p95 değeri de 100 ms hedefinin altında kaldı. [Ham ölçümler](../evidence/m10/swing-ui-36500-temp.csv)
+ekran boyama süresini içermiyor. Önceki ölçüm farklı bir ortamda yapıldığından süre farkının ne kadarının
+arayüz değişikliğinden kaynaklandığını bu verilerle belirleyemiyoruz.

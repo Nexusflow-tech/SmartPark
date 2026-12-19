@@ -10,6 +10,11 @@ Software Design and Architecture dönem projesi · Son teslim: **18 Aralık 2026
 
 ![Swing görevli ekranı](docs/images/swing-desk.png)
 
+Üstteki kartlar kapasiteyi, boş ve dolu yer sayısını ve doluluk oranını gösterir.
+Giriş için plaka ve araç boyutu seçilir. Çıkış için dolu bir yere tıklayabilir
+veya Tab ile yerin üzerine gelip Enter'a basabilirsiniz. Plakayı kontrol ettikten sonra
+**Çıkış Yap** düğmesine basın. Kat ve tarife ayarları sağ üsttedir.
+
 <details><summary>30 yerli üçüncü kat eklenmiş ekran ve ayarlar paneli</summary>
 
 ![Üç katlı görevli ekranı](docs/images/swing-desk-3-floors.png)
