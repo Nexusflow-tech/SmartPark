@@ -15,6 +15,8 @@ public class ParkingException extends RuntimeException {
         NO_SUITABLE_SLOT,
         /** Çıkış için aktif oturum bulunamadı (bilinmeyen veya zaten çıkmış araç). */
         NO_ACTIVE_SESSION,
+        /** Sistem saati aktif oturumun başlangıcından geride. */
+        EXIT_BEFORE_ENTRY,
         /** Kat veya yerleşim değişikliği yapılamaz (kat dolu, kat yok, son kat silinemez...). */
         LAYOUT_CHANGE_REJECTED
     }

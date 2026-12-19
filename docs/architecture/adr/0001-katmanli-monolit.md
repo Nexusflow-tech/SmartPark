@@ -49,7 +49,7 @@ taşınmamasını öngörür.
 - Tutarlılık iki katmanda korunuyor: servis kuralları ve veritabanı benzersiz indeksleri.
 - Performans hedefi karşılandı: M10'da 36.500 geçmiş kayıtla bir tıklamanın p95 süresi 11,3 ms (hedef ≤ 100 ms).
 - Dayanıklılık kalıplarına (M8) gerek kalmadı, çünkü ağ çağrısı yok.
-- Testler: 91/91 başarılı (4'ü bağımlılık kuralları).
+- Testler (`a756c2f` sürümünde): 91/91 başarılı (4'ü bağımlılık kuralları).
 - Kat/yer sayıları ve tarife sonradan görevli tarafından ayarlanabilir hale getirildi. Değişiklik servis, depolar ve
   yeni bir ayarlar paneliyle sınırlı kaldı; katman kuralları değişmedi, tahsis stratejilerine dokunulmadı.
 

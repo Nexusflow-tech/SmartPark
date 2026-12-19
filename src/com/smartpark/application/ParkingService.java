@@ -100,6 +100,11 @@ public class ParkingService {
 
         LocalDateTime exitTime = now();
         Duration parkedTime = Duration.between(active.entryTime(), exitTime);
+        if (parkedTime.isNegative()) {
+            throw new ParkingException(Reason.EXIT_BEFORE_ENTRY,
+                    normalized + " için çıkış yapılamadı. Sistem saati giriş zamanından önce. "
+                            + "Kaydınız açık. Bilgisayarın tarih ve saatini kontrol edip tekrar deneyin.");
+        }
         HourlyTariff entryTariff = active.tariff(); // içerideki araç girişteki tarifeyle öder
         long hours = entryTariff.billableHours(parkedTime);
         BigDecimal fee = entryTariff.feeFor(parkedTime);

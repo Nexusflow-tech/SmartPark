@@ -2,10 +2,10 @@
 
 Software Design and Architecture dönem projesi · Son teslim: **18 Aralık 2026**
 
-> **Durum (19 Aralık 2026):** Konsol çekirdeği, iki tahsis stratejisi, Swing görevli ekranı ve SQLite kalıcı
+> **Durum (saat kontrolü eklenmiş sürüm):** Konsol çekirdeği, iki tahsis stratejisi, Swing görevli ekranı ve SQLite kalıcı
 > kaydı çalışıyor; katlar, kat başına yer sayıları ve tarife (giriş ücreti dahil) görevli ekranından ayarlanıyor.
-> 91/91 kontrol geçiyor. M10 ölçüldü; mimari belge, ADR ve diyagramlar yazıldı.
-> Son sürümle (`a756c2f`) temiz kurulum testi tekrarlandı ve geçti ([kayıt](docs/evidence/clean-install.md)).
+> 93/93 kontrol geçiyor. M10 ölçüldü; mimari belge, ADR ve diyagramlar yazıldı.
+> Önceki sürümle (`a756c2f`) temiz kurulum testi tekrarlandı ve geçti ([kayıt](docs/evidence/clean-install.md)).
 > Sunum metni: [docs/presentation/sunum-metni.md](docs/presentation/sunum-metni.md). Bu bilgisayarda yapılamayan tek kontrol: Eclipse'e içe aktarma.
 
 ![Swing görevli ekranı](docs/images/swing-desk.png)
@@ -103,6 +103,7 @@ güvenlik/yetkilendirme (tek bilgisayar, tek kullanıcı), erişilebilirlik ve g
 - Saat örnekleri: 0 dk → 1 saat · 59 dk → 1 saat · **60 dk → 1 saat** · 60 dk 59 sn → 1 saat · **61 dk → 2 saat** · 120 dk → 2 saat · 121 dk → 3 saat
   (`HourlyTariffTests`).
 - Giriş ücretiyle örnek (giriş 10 TL, saatlik 25 TL): 0 dk → 35,00 · 60 dk → 35,00 · 61 dk → 60,00 TL (`SettingsTests`).
+- Sistem saati girişten gerideyse çıkış reddedilir. Oturum açık kalır. Tarih ve saat düzeltildikten sonra çıkış tekrar denenebilir.
 - Tarife değişince içerideki araç **girişteki** tarifeyle öder; yeni tarife yalnızca sonraki girişlere uygulanır.
 
 ---
@@ -183,6 +184,11 @@ yarım dakika). Kod değiştirildiyse önce `build.ps1`'i yeniden çalıştırı
    *Build Path → Add to Build Path*.
 
 ### Komut satırında (PowerShell)
+
+`java -version` ve `javac -version` ile JDK 21+ seçildiğini kontrol edin. Komutlar yanıt vermezse
+veya farklı sürümler gelirse kurulu JDK yolunu bu PowerShell oturumunda öne alın. Örneğin
+`$env:Path="C:\Program Files\Java\jdk-25.0.2\bin;$env:Path"` çalıştırıp sürümleri yeniden kontrol edin.
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
@@ -200,7 +206,7 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
 
 ## 4. Demo sırası (sunum için)
 
-1. `AllTests` → **91 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
+1. `AllTests` → **93 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
 2. **Swing, `--demo`** (saat 15.12.2026 09:00):
    `34ABC123` Standart → *Kat 1 / Yer 02*, kutucuk kırmızıya döner, doluluk 1/8 →
    aynı plakayı tekrar gir → kırmızı hata mesajı →
@@ -217,8 +223,8 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
    (boş küçük/standart yerler ve kural gösterilir) → 60 dk'da çıkış **25,00 TL** → 61 dk'da çıkış **50,00 TL**
    → doluluk güncellenir → bekleyen büyük araç boşalan yere girer → çıkmış ve bilinmeyen araç için açıklayıcı hata.
 4. Strateji karşılaştırması: **First Fit 1/2, Smallest Fit 2/2**.
-5. **Kalıcılık:** Swing'i argümansız aç → iki araç gir → pencereyi kapat → yeniden aç: kutucuklar ve doluluk
-   aynı; aynı plakayla giriş "zaten otoparkta" der. (Sunumdan önce eski `smartpark.db` dosyasını silin.)
+5. **Kalıcılık:** PowerShell içinde yeni bir dosya adıyla `.\SmartPark.bat --db=prova.db` çalıştır → iki araç gir → pencereyi kapat → aynı komutla yeniden aç: kutucuklar ve doluluk
+   aynı; aynı plakayla giriş "zaten otoparkta" der. Mevcut `smartpark.db` dosyasını koruyun.
 
 ---
 
@@ -252,7 +258,7 @@ Proje 8 Aralık'ta başladığı için takvim sıkıştırıldı.
 | 15 Ara | **Özellik dondurma** | ✅ (son özellik 8 Ara'da eklendi) |
 | 16–17 Ara | ADR, mimari belge, C4/bileşen diyagramı | ✅ (8 Ara'da bitti) |
 | 16–17 Ara | Temiz kurulum testi (komut satırı) | ✅ (8 Ara'da bitti) |
-| 16–19 Ara | Son sürümle temiz kurulum testi, sunum metni | ✅ (19 Ara) |
+| 16–19 Ara | Önceki sürümle temiz kurulum testi, sunum metni | ✅ (19 Ara) |
 | 16–17 Ara | Eclipse'te içe aktarma kontrolü, prova | Öğrencide (kontrol listesi: [clean-install.md](docs/evidence/clean-install.md)) |
 | 18 Ara | **Teslim** | |
 

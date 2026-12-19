@@ -5,8 +5,8 @@ Bu metin ezberlemek için değil, sırayı ve söylenecek ana fikri hatırlamak 
 
 ## Sunumdan önce (5 dk)
 
-1. Proje klasöründeki eski `smartpark.db` dosyasını silin (kalıcılık demosu temiz başlasın).
-2. `build.ps1`'i bir kez çalıştırın → son satırlarda **91 başarılı, 0 başarısız** ve **2/2 kabul** görülmeli.
+1. Kalıcılık demosu için kullanılmamış bir dosya adı seçin (ör. `prova.db`).
+2. `build.ps1`'i bir kez çalıştırın → son satırlarda **93 başarılı, 0 başarısız** ve **2/2 kabul** görülmeli.
 3. Açık bırakılacaklar: `README.md`, `docs/architecture/architecture.md` (GitHub'da açarsanız diyagramlar çizilir),
    `docs/quality/M10-response-time.md`, Eclipse veya bir terminal.
 4. Terminal kullanacaksanız yazı tipi Consolas olsun (eski konsolda Türkçe harfler boş görünür).
@@ -42,7 +42,7 @@ Performans ve güvenlik bilerek geri planda; tek kullanıcı, tek bilgisayar.
    **Söyle:** "Tarifeden önce girmiş araç hâlâ eski fiyattan öder; her oturum girişteki tarifeyi saklıyor."
 8. Ayarlarda dolu Kat 1'i silmeyi dene → "Kat 1 boş değil".
 
-**Kalıcılık (30 sn):** `SmartPark.bat` (kalıcı mod) → iki araç gir → pencereyi kapat → yeniden aç → araçlar yerinde.
+**Kalıcılık (30 sn):** PowerShell içinde `.\SmartPark.bat --db=prova.db` → iki araç gir → pencereyi kapat → aynı komutla yeniden aç → araçlar yerinde.
 
 ## 3. SOLID ve Strategy — M2, M4 (2 dk)
 
@@ -101,7 +101,7 @@ Her koşulu bir kez ölçtüğümü ve ekran çiziminin süreye dahil olmadığ�
 
 ## 7. Kapanış (30 sn)
 
-**Söyle:** 91 otomatik test; Swing testleri pencere açmadan çalışıyor. Temiz bir klasöre GitHub'dan indirip
+**Söyle:** 93 otomatik kontrol; Swing testleri pencere açmadan çalışıyor. Temiz bir klasöre GitHub'dan indirip
 yalnızca README'deki adımlarla çalıştırma denendi. Bilinen sınırlamalar belgelerde yazılı:
 iki pencere aynı dosyayı aynı anda kullanırsa ayarlar birbirinin üzerine yazabilir; elektrik kesintisi denenmedi.
 

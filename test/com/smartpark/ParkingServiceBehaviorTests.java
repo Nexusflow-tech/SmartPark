@@ -70,6 +70,19 @@ public final class ParkingServiceBehaviorTests {
             equal(1, s.occupancy().totalOccupied(), "başarısız giriş doluluğu değiştirmez");
         });
 
+        test("saat geri alınırsa kayıt açık kalır, saat düzeldiğinde çıkış yapılabilir", () -> {
+            ParkingService s = newService(DemoLayouts.standardLot());
+            EntryResult entry = s.checkIn("34ABC123", STANDARD);
+            clock.advance(Duration.ofSeconds(-1));
+            ParkingException e = fails(Reason.EXIT_BEFORE_ENTRY, () -> s.checkOut("34ABC123"));
+            isTrue(e.getMessage().contains("Sistem saati"), "görevliye nedeni bildir");
+            equal(1, s.occupancy().totalOccupied(), "yer dolu kalmalı");
+            equal(entry.session().id(), s.activeSessions().getFirst().id(), "aynı oturum korunmalı");
+            clock.advance(Duration.ofSeconds(3601));
+            equal(new BigDecimal("25.00"), s.checkOut("34ABC123").fee(), "ilk girişten tam bir saat");
+            equal(0, s.occupancy().totalOccupied(), "başarılı çıkış yeri boşaltmalı");
+        });
+
         test("bir yer aynı anda iki araca verilmez", () -> {
             ParkingService s = newService(DemoLayouts.standardLot());
             Set<String> given = new HashSet<>();
