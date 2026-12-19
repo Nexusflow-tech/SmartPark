@@ -40,7 +40,10 @@ public final class ScriptedDemo {
         step(() -> out.println(ConsoleFormat.entry(service.checkIn("35KLM35", VehicleSize.LARGE))));
         out.println("-- aynı araç tekrar giriş yapmaya çalışıyor:");
         step(() -> service.checkIn("34abc123", VehicleSize.STANDARD));
-        out.println("-- büyük yerler dolu, üçüncü büyük araç geliyor (boş küçük/standart yer var):");
+        for (String plate : new String[]{"07BUS07", "26BUS26", "41BUS41", "55BUS55"}) {
+            step(() -> out.println(ConsoleFormat.entry(service.checkIn(plate, VehicleSize.LARGE))));
+        }
+        out.println("-- büyük yerler dolu, yedinci büyük araç geliyor (boş küçük/standart yer var):");
         step(() -> service.checkIn("16BUS16", VehicleSize.LARGE));
         out.println(ConsoleFormat.occupancy(service.occupancy()));
 

@@ -15,7 +15,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 
 /**
- * Ayarlanabilir yerleşimin ekran görüntüleri (pencere açmadan): 30 yerli üçüncü kat eklenmiş görevli ekranı ve
+ * Ayarlanabilir yerleşimin ekran görüntüleri (pencere açmadan): üç katlı görevli ekranı ve
  * ayarlar paneli. Kullanım: java -cp out com.smartpark.presentation.swing.SettingsSnapshot docs/images
  */
 public final class SettingsSnapshot {
@@ -26,15 +26,15 @@ public final class SettingsSnapshot {
 
         ParkingDeskPanel desk = SwingDeskTests.newPanel();
         ParkingService service = deskService(desk);
-        enter(desk, "34ABC123", VehicleSize.STANDARD);           // eski tarifeyle (25 TL/saat) girer
+        enter(desk, "34ABC123", VehicleSize.STANDARD);
         service.changeTariff(new BigDecimal("10.00"), new BigDecimal("30.00"));
-        service.addFloor(10, 15, 5);                              // Kat 3: 30 yer
         enter(desk, "06XYZ06", VehicleSize.LARGE);
         enter(desk, "35KLM35", VehicleSize.SMALL);
         desk.refresh();
         SwingDeskTests.clockForSnapshot().advance(Duration.ofMinutes(61));
         desk.exitPlate.setText("34ABC123");
         desk.exitButton.doClick();
+        ((javax.swing.JButton) desk.floorMap.rows.getComponent(1)).doClick();
         render(desk, new File(dir, "swing-desk-3-floors.png"));
 
         SettingsPanel settings = new SettingsPanel(service, () -> { });

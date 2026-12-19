@@ -25,6 +25,9 @@ final class FloorMapPanel extends JPanel {
     private ParkingSession moving;
     private long started;
     final JPanel tabs = panel(new GridLayout(1, 0, 6, 0));
+    final JPanel rows = panel(new FlowLayout(FlowLayout.CENTER, 5, 0));
+    private static final int COLUMNS = 5;
+    private int firstSlot;
     private List<FloorStatus> floors = List.of();
     private int selectedFloor;
 
@@ -40,6 +43,10 @@ final class FloorMapPanel extends JPanel {
     }
 
     void selectFloor(int number) {
+        selectFloor(number, 0);
+    }
+
+    private void selectFloor(int number, int start) {
         stopMotion();
         removeAll();
         tiles.clear();
@@ -56,7 +63,16 @@ final class FloorMapPanel extends JPanel {
         if (page + 4 < floors.size()) addTab("Sonraki ›", floors.get(page + 4).floorNumber());
         tabs.revalidate();
         tabs.repaint();
-        int cols = 4;
+        rows.removeAll();
+        boolean twoRows = floor.capacity() > COLUMNS && floor.capacity() <= 2 * COLUMNS;
+        firstSlot = twoRows ? start : 0;
+        if (twoRows) {
+            addRowButton(floor, 0, COLUMNS);
+            addRowButton(floor, COLUMNS, floor.capacity());
+        }
+        rows.revalidate();
+        rows.repaint();
+        int cols = Math.min(COLUMNS, floor.capacity());
         JPanel row = new JPanel(new GridLayout(0, cols, 0, 0)) {
             @Override protected void paintChildren(Graphics g) {
                 super.paintChildren(g);
@@ -69,7 +85,8 @@ final class FloorMapPanel extends JPanel {
             }
         };
         row.setBackground(new Color(0x354052));
-        for (SlotStatus status : floor.slots()) {
+        int end = twoRows ? Math.min(firstSlot + COLUMNS, floor.capacity()) : floor.capacity();
+        for (SlotStatus status : floor.slots().subList(firstSlot, end)) {
             JPanel tile = new Tile(status);
             tiles.put(status.slot().id(), tile);
             row.add(tile);
@@ -78,6 +95,16 @@ final class FloorMapPanel extends JPanel {
         add(row);
         revalidate();
         repaint();
+    }
+
+    private void addRowButton(FloorStatus floor, int start, int end) {
+        long occupied = floor.slots().subList(start, end).stream().filter(SlotStatus::isOccupied).count();
+        String text = String.format("%02d–%02d   ·   %d/%d", start + 1, end, occupied, end - start);
+        JButton b = button(text, start == firstSlot ? INK : BG, start == firstSlot ? WHITE : MUTED);
+        b.setToolTipText("Yer numaraları ve doluluk");
+        b.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
+        b.addActionListener(e -> selectFloor(floor.floorNumber(), start));
+        rows.add(b);
     }
 
     private void addTab(String text, int number) {
@@ -98,7 +125,9 @@ final class FloorMapPanel extends JPanel {
     /** Kayıt tamamlandıktan sonra yalnızca ekrandaki geçişi oynatır. */
     void animate(ParkingSession session) {
         int floor = session.slot().floorNumber();
-        if (selectedFloor != floor) selectFloor(floor);
+        if (selectedFloor != floor || !tiles.containsKey(session.slot().id())) {
+            selectFloor(floor, session.slot().number() > COLUMNS ? COLUMNS : 0);
+        }
         JPanel bay = tileFor(session.slot().id());
         if (!isShowing() || bay == null) return;
         moving = session;
@@ -151,7 +180,7 @@ final class FloorMapPanel extends JPanel {
         Tile(SlotStatus status) {
             this.status = status;
             setOpaque(false);
-            setPreferredSize(new Dimension(144, 298));
+            setPreferredSize(new Dimension(120, 298));
             if (status == null) return;
             setBackground(status.isOccupied() ? OCCUPIED : FREE);
             getAccessibleContext().setAccessibleName(status.slot().describe() + " " + status.plate().orElse("Boş"));

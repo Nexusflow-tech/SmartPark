@@ -18,6 +18,27 @@ public final class SetupBuilderTests {
     public static void run() {
         System.out.println("SetupBuilderTests");
 
+        test("üç katta 30 yer dolar, SQLite yeniden açılır ve boşalan son yer kullanılır", () -> {
+            String db = "--db=" + TempDatabases.newFile();
+            var s = SmartParkSetup.fromArgs(db).build().service();
+            equal(3, s.lot().floors().size(), "kat sayısı");
+            for (var floor : s.lot().floors()) {
+                equal(2, floor.count(VehicleSize.SMALL), "küçük");
+                equal(6, floor.count(VehicleSize.STANDARD), "standart");
+                equal(2, floor.count(VehicleSize.LARGE), "büyük");
+                for (var slot : floor.slots()) {
+                    String plate = "P" + floor.number() + "X" + slot.number();
+                    equal(slot.id(), s.checkIn(plate, slot.size()).slot().id(), "tahsis");
+                }
+            }
+            var reopened = SmartParkSetup.fromArgs(db).build().service();
+            equal(30, reopened.occupancy().totalOccupied(), "yeniden açılış");
+            Check.fails(com.smartpark.domain.ParkingException.Reason.NO_SUITABLE_SLOT,
+                    () -> reopened.checkIn("34NEW01", VehicleSize.SMALL));
+            reopened.checkOut("P3X10");
+            equal("3-10", reopened.checkIn("34NEW01", VehicleSize.LARGE).slot().id(), "yeniden kullanım");
+        });
+
         test("ilk saat 200 TL, sonraki her başlayan saat 25 TL", () -> {
             var tariff = SmartParkSetup.fromArgs("--demo").build().service().tariff();
             for (long seconds : new long[]{0, 3600, 3659, 3660, 7200, 7260}) {

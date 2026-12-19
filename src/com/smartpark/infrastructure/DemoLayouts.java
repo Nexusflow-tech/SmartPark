@@ -17,8 +17,16 @@ public final class DemoLayouts {
     private DemoLayouts() {
     }
 
+    /** Yeni kurulum ve sunum için her katta 2 küçük, 6 standart, 2 büyük yer. */
+    public static ParkingLot threeFloorLot() {
+        return new ParkingLot(List.of(
+                ParkingFloor.withCounts(1, 2, 6, 2),
+                ParkingFloor.withCounts(2, 2, 6, 2),
+                ParkingFloor.withCounts(3, 2, 6, 2)));
+    }
+
     /**
-     * Ana demo otoparkı: 2 kat, kat başına 4 yer.
+     * Önceki testler ve M10 karşılaştırmaları için 2 kat, kat başına 4 yer.
      * Kat 1: 01 Küçük, 02 Standart, 03 Standart, 04 Büyük
      * Kat 2: 01 Küçük, 02 Küçük, 03 Standart, 04 Büyük
      */

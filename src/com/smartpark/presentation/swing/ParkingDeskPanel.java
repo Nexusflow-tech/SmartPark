@@ -219,6 +219,7 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
         JPanel p = card(new BorderLayout(0, 4), 17);
         JPanel head = panel(new BorderLayout());
         head.add(heading("Kat görünümü", Symbol.LAYERS), BorderLayout.WEST);
+        head.add(floorMap.rows, BorderLayout.CENTER);
         occupancy.setForeground(MUTED);
         occupancy.setFont(font(13, true));
         head.add(occupancy, BorderLayout.EAST);

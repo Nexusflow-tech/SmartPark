@@ -51,7 +51,7 @@ boş olmaları hata sayılır (aşağıda §6).
 - Yerleşim ve tarife **tek transaction** içinde yazılır (`DELETE` + `INSERT` yerler, `UPSERT` tarife): ya hepsi ya hiçbiri.
 - Servis önce kaydeder, kayıt başarılıysa yeni yerleşimi/tarifeyi kullanmaya başlar. Kayıt başarısız olursa ekrandaki
   yerleşim ve tarife değişmez (`SettingsTests`: "ayar kaydı başarısızsa ...").
-- Yeni dosyaya 2 kat × 4 yer, 175 TL sabit giriş ücreti ve 25 TL saatlik ücret yazılır. İlk saatin toplamı 200 TL olur. Var olan ayarlar korunur.
+- Yeni dosyaya 3 kat × 10 yer, 175 TL sabit giriş ücreti ve 25 TL saatlik ücret yazılır. İlk saatin toplamı 200 TL olur. Var olan ayarlar korunur.
 - Dolu bir kat değiştirilemez/silinemez (servis kuralı); bu yüzden aktif bir oturumun yeri yerleşimden kaybolamaz.
   Yine de açılışta her aktif oturumun yeri yerleşimde aranır; yoksa uygulama açılmaz ve sebebi söyler.
 
@@ -117,11 +117,12 @@ Eclipse'ten çalıştırıldığında çalışma klasörü proje kökü olduğu 
 Bu özellikten önce yerleşim ve tarife kodda sabitti (2 kat × 4 yer, saatlik 25,00 TL, giriş ücreti yok) ve
 `parking_session` tablosunda `slot_size`, `entry_fee`, `hourly_rate` sütunları yoktu. Eski bir dosya açıldığında:
 
-1. Önce ayarlar deposu açılır: `parking_slot` ve `tariff` tabloları yoksa oluşturulur ve o zamanki sabit
-   yerleşim ve tarifeyle doldurulur (`SmartParkSetup.build`: sıra önemlidir).
+1. Önce ayarlar deposu açılır. Ayar tabloları eksikse oluşturulur. `slot_size` sütunu bulunmayan eski
+   oturumlar için ilk sürümün sekiz yerli planı kullanılır. Kayıtlı tarife yoksa yeni girişler için
+   güncel varsayılan tarife yazılır.
 2. Sonra oturum deposu eksik sütunları ekler ve eski satırları doldurur:
    tarife = o zamanki tek tarife (25,00 TL/saat, giriş yok); yer boyutu = `parking_slot` tablosundaki aynı kimlikli yer.
-3. Hepsi tek transaction içindedir; yarıda kalırsa dosya eski haliyle kalır.
+3. Ayarlar ve oturumlar kendi işlemleri içinde kaydedilir.
 
 **Varsayım:** Eski dosyalarda tarife hiçbir zaman 25,00 TL dışında olmadı (kodda sabitti, değiştiren bir seçenek yoktu).
 Test: `SettingsTests` → eski şemayla elle oluşturulan dosyada aktif araç 61 dk sonra 50,00 TL öder, kapanmış eski kayıt okunur.

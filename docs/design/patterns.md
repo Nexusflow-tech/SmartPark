@@ -71,7 +71,7 @@ Kalıcı kayıt eklenince uygulamayı kurmanın gerçekten birden fazla seçene�
 
 | Seçenek | Değerler | Varsayılan |
 |---|---|---|
-| Yerleşim | standart (2 kat) / karşılaştırma (1 kat) | standart |
+| Yerleşim | üç katlı otopark / karşılaştırma (1 kat) | 3 kat × 10 yer |
 | Tahsis | Smallest Fit / First Fit | Smallest Fit |
 | Tarife | otopark tarifesi | İlk saat 200 TL, sonraki her başlayan saat 25 TL |
 | Saat | sistem saati / elle ilerleyen demo saati | sistem |

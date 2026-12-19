@@ -29,7 +29,7 @@ public final class SwingDeskTests {
 
     static ParkingDeskPanel newPanel() {
         clock = ManualClock.at("2026-12-15T09:00:00");
-        ParkingService service = TestServices.service(DemoLayouts.standardLot(), new InMemoryParkingSessionRepository(),
+        ParkingService service = TestServices.service(DemoLayouts.threeFloorLot(), new InMemoryParkingSessionRepository(),
                 HourlyTariff.parkingDefault(), clock, new SmallestFitStrategy());
         return new ParkingDeskPanel(service);
     }
@@ -43,7 +43,7 @@ public final class SwingDeskTests {
     }
 
     private static int[] bayPixels(ParkingDeskPanel desk) {
-        var tile = desk.floorMap.tileFor("1-02");
+        var tile = desk.floorMap.tileFor("1-03");
         tile.setSize(180, 330);
         var image = new BufferedImage(180, 330, BufferedImage.TYPE_INT_RGB);
         var g = image.createGraphics();
@@ -87,21 +87,25 @@ public final class SwingDeskTests {
         test("ikinci kata giriş ve çıkış doğru katı açar, sekmeler arasında geçiş yapılır", () -> {
             ParkingDeskPanel p = newPanel();
             p.entrySize.setSelectedItem(VehicleSize.LARGE);
-            for (String plate : new String[]{"34ABC11", "34ABC22"}) {
+            for (String plate : new String[]{"34ABC11", "34ABC12", "34ABC22"}) {
                 p.entryPlate.setText(plate);
                 p.onEntry();
             }
-            equal(FloorMapPanel.OCCUPIED, p.floorMap.tileFor("2-04").getBackground(), "ikinci kat");
+            equal(FloorMapPanel.OCCUPIED, p.floorMap.tileFor("2-09").getBackground(), "ikinci kat");
             ((javax.swing.JButton) p.floorMap.tabs.getComponent(0)).doClick();
             isTrue(p.floorMap.tileFor("1-04") != null, "birinci kat");
+            ((javax.swing.JButton) p.floorMap.rows.getComponent(1)).doClick();
+            equal(FloorMapPanel.OCCUPIED, p.floorMap.tileFor("1-10").getBackground(), "ikinci sıra");
             p.exitPlate.setText("34ABC22");
             p.onExit();
-            equal(FloorMapPanel.FREE, p.floorMap.tileFor("2-04").getBackground(), "çıkış katı");
+            equal(FloorMapPanel.FREE, p.floorMap.tileFor("2-09").getBackground(), "çıkış katı");
         });
 
         test("ekran açılışta boş otoparkı gösterir", () -> {
             ParkingDeskPanel p = newPanel();
-            isTrue(text(p.occupancy).contains("Toplam 0/8"), p.occupancy.getText());
+            isTrue(text(p.occupancy).contains("Toplam 0/30"), p.occupancy.getText());
+            equal(3, p.floorMap.tabs.getComponentCount(), "kat sayısı");
+            equal(2, p.floorMap.rows.getComponentCount(), "sıra sayısı");
             isTrue(p.floorMap.tileFor("1-01") != null, "kutucuk var");
         });
 
@@ -110,15 +114,15 @@ public final class SwingDeskTests {
             p.entryPlate.setText("34 abc 123");
             p.entrySize.setSelectedItem(VehicleSize.STANDARD);
             p.entryButton.doClick();
-            isTrue(text(p.message).contains("34ABC123") && text(p.message).contains("Kat 1 / Yer 02"), text(p.message));
+            isTrue(text(p.message).contains("34ABC123") && text(p.message).contains("Kat 1 / Yer 03"), text(p.message));
             equal(ParkingDeskPanel.OK_COLOR, p.message.getForeground(), "başarı rengi");
-            isTrue(text(p.occupancy).contains("Toplam 1/8"), p.occupancy.getText());
-            equal("Kat 1   1/4", ((javax.swing.JButton) p.floorMap.tabs.getComponent(0)).getText(), "kat sekmesi");
-            equal(FloorMapPanel.OCCUPIED, p.floorMap.tileFor("1-02").getBackground(), "1-02 dolu renk");
-            equal("8", p.capacity.getText(), "toplam kapasite");
-            equal("7", p.available.getText(), "boş yer");
+            isTrue(text(p.occupancy).contains("Toplam 1/30"), p.occupancy.getText());
+            equal("Kat 1   1/10", ((javax.swing.JButton) p.floorMap.tabs.getComponent(0)).getText(), "kat sekmesi");
+            equal(FloorMapPanel.OCCUPIED, p.floorMap.tileFor("1-03").getBackground(), "1-03 dolu renk");
+            equal("30", p.capacity.getText(), "toplam kapasite");
+            equal("29", p.available.getText(), "boş yer");
             equal("1", p.taken.getText(), "dolu yer");
-            equal("%12,5", p.percent.getText(), "doluluk oranı");
+            equal("%3,33", p.percent.getText(), "doluluk oranı");
             equal("", p.entryPlate.getText(), "alan temizlendi");
             equal(1, p.log.size(), "işlem geçmişi");
         });
@@ -131,13 +135,13 @@ public final class SwingDeskTests {
             p.entryButton.doClick();
             isTrue(text(p.message).contains("zaten otoparkta"), text(p.message));
             equal(ParkingDeskPanel.ERROR_COLOR, p.message.getForeground(), "hata rengi");
-            isTrue(text(p.occupancy).contains("Toplam 1/8"), p.occupancy.getText());
+            isTrue(text(p.occupancy).contains("Toplam 1/30"), p.occupancy.getText());
             equal("34ABC123", p.entryPlate.getText(), "hatalı girdi düzeltmek için kalır");
         });
 
         test("uygun yer yoksa sebep ekranda görünür", () -> {
             ParkingDeskPanel p = newPanel();
-            for (String plate : new String[]{"06LL01", "06LL02", "06LL03"}) {
+            for (String plate : new String[]{"06LL01", "06LL02", "06LL03", "06LL04", "06LL05", "06LL06", "06LL07"}) {
                 p.entryPlate.setText(plate);
                 p.entrySize.setSelectedItem(VehicleSize.LARGE);
                 p.entryButton.doClick();
@@ -156,9 +160,9 @@ public final class SwingDeskTests {
             p.exitButton.doClick();
             String m = text(p.message);
             isTrue(m.contains("2 saat") && m.contains("225.00 TL"), m);
-            isTrue(text(p.occupancy).contains("Toplam 0/8"), p.occupancy.getText());
-            equal(FloorMapPanel.FREE, p.floorMap.tileFor("1-02").getBackground(), "1-02 boş renk");
-            equal("8", p.available.getText(), "çıkış sonrası boş yer");
+            isTrue(text(p.occupancy).contains("Toplam 0/30"), p.occupancy.getText());
+            equal(FloorMapPanel.FREE, p.floorMap.tileFor("1-03").getBackground(), "1-03 boş renk");
+            equal("30", p.available.getText(), "çıkış sonrası boş yer");
             equal("%0", p.percent.getText(), "çıkış sonrası oran");
             isTrue(Arrays.equals(empty, bayPixels(p)), "çıkışta boş park çizimi geri gelmeli");
         });
@@ -175,7 +179,7 @@ public final class SwingDeskTests {
             ParkingDeskPanel p = newPanel();
             p.entryPlate.setText("34ABC123");
             p.entryButton.doClick();
-            javax.swing.JPanel tile = p.floorMap.tileFor("1-02");
+            javax.swing.JPanel tile = p.floorMap.tileFor("1-03");
             tile.dispatchEvent(new MouseEvent(tile, MouseEvent.MOUSE_CLICKED, 0, 0, 5, 5, 1, false));
             equal("34ABC123", p.exitPlate.getText(), "çıkış alanı");
             p.exitPlate.setText("");

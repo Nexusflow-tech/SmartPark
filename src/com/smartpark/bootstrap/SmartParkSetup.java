@@ -40,7 +40,7 @@ public final class SmartParkSetup {
     public static final LocalDateTime DEMO_START = LocalDateTime.parse("2026-12-15T09:00:00");
     private static final ZoneId ZONE = ZoneId.of("Europe/Istanbul");
 
-    private ParkingLot layout = DemoLayouts.standardLot();
+    private ParkingLot layout = DemoLayouts.threeFloorLot();
     private SlotAllocationStrategy strategy = new SmallestFitStrategy();
     private HourlyTariff tariff = HourlyTariff.parkingDefault();
     private LocalDateTime demoStart;   // null: sistem saati

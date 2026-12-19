@@ -25,9 +25,8 @@ import java.util.Map;
 /**
  * Yerleşimi (katlar ve yerler) ve güncel tarifeyi park oturumlarıyla <b>aynı</b> SQLite dosyasında saklar.
  *
- * <p>Dosyada henüz ayar yoksa (yeni dosya veya bu özellikten önceki bir dosya), kurulumda verilen varsayılanlar
- * yazılır. Önceki sürümlerde yerleşim ve tarife kodda sabitti; varsayılanlar o zamanki değerlerle aynı olduğu için
- * eski dosyalar aynı yerleşimle açılır.</p>
+ * <p>Yeni dosyalara kurulum varsayılanları yazılır. Yer boyutu saklamayan ilk sürümün
+ * oturumları ise o zamanki sekiz yerli plana göre okunur.</p>
  *
  * <p>Kayıt tek bir transaction içindedir: yerleşim ve tarife ya birlikte yazılır ya hiç yazılmaz.</p>
  */
@@ -59,7 +58,7 @@ public final class SqliteParkingSettingsRepository implements ParkingSettingsRep
                 }
             }
             if (count(st, "parking_slot") == 0) {
-                writeLayout(c, defaults.lot());
+                writeLayout(c, hasLegacySessions(st) ? DemoLayouts.standardLot() : defaults.lot());
             }
             if (count(st, "tariff") == 0) {
                 writeTariff(c, defaults.tariff());
@@ -119,6 +118,17 @@ public final class SqliteParkingSettingsRepository implements ParkingSettingsRep
 
     private Connection connect() throws SQLException {
         return DriverManager.getConnection(url);
+    }
+
+    private static boolean hasLegacySessions(Statement st) throws SQLException {
+        boolean tableExists = false;
+        try (ResultSet rs = st.executeQuery("PRAGMA table_info(parking_session)")) {
+            while (rs.next()) {
+                tableExists = true;
+                if ("slot_size".equalsIgnoreCase(rs.getString("name"))) return false;
+            }
+        }
+        return tableExists;
     }
 
     private static int count(Statement st, String table) throws SQLException {

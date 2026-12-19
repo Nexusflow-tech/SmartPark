@@ -26,6 +26,7 @@ public final class SwingSnapshot {
         enter(p, "06XYZ06", VehicleSize.LARGE);
         enter(p, "35KLM35", VehicleSize.SMALL);
         enter(p, "16BUS16", VehicleSize.LARGE);
+        enter(p, "34DEN44", VehicleSize.STANDARD);
         SwingDeskTests.clockForSnapshot().advance(Duration.ofMinutes(61));
         p.exitPlate.setText("34ABC123");
         p.exitButton.doClick();
