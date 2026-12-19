@@ -2,10 +2,11 @@
 
 Software Design and Architecture dönem projesi · Son teslim: **18 Aralık 2026**
 
-> **Durum (8 Aralık 2026):** Konsol çekirdeği, iki tahsis stratejisi, Swing görevli ekranı ve SQLite kalıcı
+> **Durum (19 Aralık 2026):** Konsol çekirdeği, iki tahsis stratejisi, Swing görevli ekranı ve SQLite kalıcı
 > kaydı çalışıyor; katlar, kat başına yer sayıları ve tarife (giriş ücreti dahil) görevli ekranından ayarlanıyor.
 > 91/91 kontrol geçiyor. M10 ölçüldü; mimari belge, ADR ve diyagramlar yazıldı.
-> Temiz kurulum testi geçti ([kayıt](docs/evidence/clean-install.md)); Eclipse'te içe aktarma ve prova kaldı (bkz. [Takvim](#6-takvim)).
+> Son sürümle (`a756c2f`) temiz kurulum testi tekrarlandı ve geçti ([kayıt](docs/evidence/clean-install.md)).
+> Sunum metni: [docs/presentation/sunum-metni.md](docs/presentation/sunum-metni.md). Bu bilgisayarda yapılamayan tek kontrol: Eclipse'e içe aktarma.
 
 ![Swing görevli ekranı](docs/images/swing-desk.png)
 
@@ -129,6 +130,7 @@ SmartPark/
 ├─ lib/                       sqlite-jdbc-3.54.1.0.jar (tek harici bağımlılık)
 ├─ docs/
 │  ├─ architecture/           Mimari belge (M5–M8, C4 diyagramları) ve adr/ (M9)
+│  ├─ presentation/           Sunum metni ve olası sorular
 │  ├─ refactor/               SOLID önce/sonra kaydı ve diff
 │  ├─ design/patterns.md      Kalıplar (Strategy, Facade, Builder) ve reddedilen alternatifler
 │  ├─ design/persistence.md   SQLite şeması, tutarlılık kuralları, kaydın korunduğu koşullar
@@ -247,10 +249,11 @@ Proje 8 Aralık'ta başladığı için takvim sıkıştırıldı.
 | 9–11 Ara | Swing: giriş–çıkış formu, kat görünümü, doluluk, ücret | ✅ (8 Ara'da bitti) |
 | 12–14 Ara | SQLite kalıcı kayıt + yeniden açılış doğrulaması | ✅ (8 Ara'da bitti) |
 | 12–14 Ara | M10 ölçülebilir kalite senaryosu | ✅ (8 Ara'da bitti) |
-| 15 Ara | **Özellik dondurma** | |
+| 15 Ara | **Özellik dondurma** | ✅ (son özellik 8 Ara'da eklendi) |
 | 16–17 Ara | ADR, mimari belge, C4/bileşen diyagramı | ✅ (8 Ara'da bitti) |
 | 16–17 Ara | Temiz kurulum testi (komut satırı) | ✅ (8 Ara'da bitti) |
-| 16–17 Ara | Eclipse'te içe aktarma kontrolü, prova | |
+| 16–19 Ara | Son sürümle temiz kurulum testi, sunum metni | ✅ (19 Ara) |
+| 16–17 Ara | Eclipse'te içe aktarma kontrolü, prova | Öğrencide (kontrol listesi: [clean-install.md](docs/evidence/clean-install.md)) |
 | 18 Ara | **Teslim** | |
 
 Süre daralırsa öncelik sırası: çalışan giriş–çıkış → mimari kanıt → testler. Görsel süsler ve ek özellikler önce çıkarılır.
