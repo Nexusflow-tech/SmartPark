@@ -31,8 +31,8 @@ public final class ScriptedDemo {
         ParkingService service = app.service();
         ManualClock clock = app.demoClock().orElseThrow();
 
-        out.println("=== SmartPark konsol demosu (tarife: başlayan saat " + service.tariff().hourlyRate()
-                + " TL, tahsis: " + service.allocationStrategy().name() + ") ===");
+        out.println("=== SmartPark konsol demosu (" + service.tariff().priceSummary()
+                + ", tahsis: " + service.allocationStrategy().name() + ") ===");
         out.println(ConsoleFormat.occupancy(service.occupancy()));
 
         step(() -> out.println(ConsoleFormat.entry(service.checkIn("34 ABC 123", VehicleSize.STANDARD))));

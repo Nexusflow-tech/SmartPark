@@ -46,6 +46,8 @@ final class SettingsPanel extends JPanel {
     final JTextField entryFee = field("0.00 TL");
     final JTextField hourlyRate = field("0.00 TL");
     final JButton saveTariff = button("Tarifeyi Kaydet", BLUE, WHITE);
+    final JButton preset = button("Otopark tarifesini doldur", BG, BLUE);
+    private final JLabel currentPrice = label("", 13, MUTED, true);
 
     final DefaultTableModel floorsModel = new DefaultTableModel(COLUMNS, 0) {
         @Override
@@ -78,6 +80,11 @@ final class SettingsPanel extends JPanel {
         add(message, BorderLayout.SOUTH);
 
         saveTariff.addActionListener(e -> onSaveTariff());
+        preset.addActionListener(e -> {
+            fillTariff(HourlyTariff.parkingDefault());
+            message.setForeground(INK);
+            message.setText("Yeni girişlere uygulamak için Tarifeyi Kaydet düğmesine basın.");
+        });
         addFloor.addActionListener(e -> onAddFloor());
         updateFloor.addActionListener(e -> onUpdateFloor());
         removeFloor.addActionListener(e -> onRemoveFloor());
@@ -95,7 +102,7 @@ final class SettingsPanel extends JPanel {
         run(() -> {
             HourlyTariff t = service.changeTariff(money(entryFee.getText(), "Giriş ücreti"),
                     money(hourlyRate.getText(), "Saatlik ücret"));
-            return "Tarife kaydedildi: " + t.describe() + ". İçerideki araçlar girişteki tarifeyle öder.";
+            return "Tarife kaydedildi. " + t.priceSummary() + ". İçerideki araçlar girişteki tarifeyle öder.";
         });
     }
 
@@ -130,11 +137,15 @@ final class SettingsPanel extends JPanel {
         });
     }
 
-    /** Servisteki güncel tarife ve katları forma yazar. */
-    void reload() {
-        HourlyTariff t = service.tariff();
+    private void fillTariff(HourlyTariff t) {
         entryFee.setText(t.entryFee().toPlainString());
         hourlyRate.setText(t.hourlyRate().toPlainString());
+    }
+
+    /** Servisteki güncel tarife ve katları forma yazar. */
+    void reload() {
+        fillTariff(service.tariff());
+        currentPrice.setText("Geçerli tarife   •   " + service.tariff().priceSummary());
         floorsModel.setRowCount(0);
         List<FloorStatus> status = service.floorStatus();
         for (ParkingFloor f : service.lot().floors()) {
@@ -169,10 +180,17 @@ final class SettingsPanel extends JPanel {
         JLabel title = label("Ücret tarifesi", 18, INK, true);
         title.setIcon(new Glyph(Symbol.HISTORY, BLUE, 20));
         title.setIconTextGap(9);
-        p.add(title, BorderLayout.NORTH);
+        JPanel heading = panel(new BorderLayout());
+        heading.add(title);
+        heading.add(preset, BorderLayout.EAST);
+        preset.setToolTipText(HourlyTariff.parkingDefault().priceSummary());
+        p.add(heading, BorderLayout.NORTH);
         p.add(fields);
-        p.add(label("En az bir saat ücret alınır. Değişiklikler yalnızca yeni girişler için geçerlidir.",
-                13, MUTED, false), BorderLayout.SOUTH);
+        JPanel notes = panel(new GridLayout(2, 1, 0, 5));
+        notes.add(currentPrice);
+        notes.add(label("İlk saat, giriş ücreti ile saatlik ücretin toplamıdır. Değişiklik yalnızca yeni girişlere uygulanır.",
+                13, MUTED, false));
+        p.add(notes, BorderLayout.SOUTH);
         return p;
     }
 

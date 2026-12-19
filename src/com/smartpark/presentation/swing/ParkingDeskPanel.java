@@ -65,7 +65,7 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
         body.add(map());
         body.add(footer(), BorderLayout.SOUTH);
         add(body);
-        setPreferredSize(new Dimension(1180, 796));
+        setPreferredSize(new Dimension(1260, 796));
 
         entryButton.addActionListener(e -> onEntry());
         entryPlate.addActionListener(e -> onEntry()); // Enter tuşu
@@ -108,10 +108,11 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
         try {
             ExitResult r = service.checkOut(exitPlate.getText());
             HourlyTariff t = r.session().tariff(); // girişteki tarife
-            String entryPart = t.hasEntryFee() ? "giriş " + t.entryFee().toPlainString() + " TL + " : "";
+            String extra = r.billedHours() > 1 ? " + " + (r.billedHours() - 1)
+                    + " ek saat × " + t.hourlyRate().toPlainString() + " TL" : "";
             showOk("ÇIKIŞ  " + r.session().vehicle().plate() + "  ←  " + r.session().slot().describe()
-                    + "   |   süre " + duration(r.parkedTime()) + ", " + entryPart + r.billedHours() + " saat × "
-                    + t.hourlyRate().toPlainString() + " TL  =  "
+                    + "   |   süre " + duration(r.parkedTime()) + ", " + r.billedHours() + " saat · "
+                    + (extra.isEmpty() ? "" : "İlk saat " + t.firstHour().toPlainString() + " TL" + extra + " = ")
                     + r.fee().toPlainString() + " TL");
             log(HHMM.format(r.session().exitTime()) + "  ÇIKIŞ  " + r.session().vehicle().plate()
                     + " ← " + r.session().slot().id() + "  " + r.fee().toPlainString() + " TL");
@@ -138,16 +139,9 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
         var format = java.text.NumberFormat.getPercentInstance(java.util.Locale.forLanguageTag("tr-TR"));
         format.setMaximumFractionDigits(2);
         percent.setText(format.format((double) busy / total));
-        StringBuilder detail = new StringBuilder("Toplam " + busy + "/" + total);
-        if (report.floors().size() <= 3) {
-            for (OccupancyReport.FloorOccupancy f : report.floors()) {
-                detail.append("     ·     Kat ").append(f.floorNumber()).append(' ')
-                        .append(f.occupied()).append('/').append(f.capacity());
-            }
-        }
-        occupancy.setText(detail.toString());
-        tariffInfo.setText(service.allocationStrategy().name() + "     •     Yeni girişler için "
-                + service.tariff().describe());
+        occupancy.setText("Toplam " + busy + "/" + total + " dolu");
+        tariffInfo.setText(service.allocationStrategy().name() + "     •     "
+                + service.tariff().priceSummary());
         tariffInfo.setToolTipText(tariffInfo.getText());
         floorMap.show(service.floorStatus());
     }
@@ -228,13 +222,16 @@ public final class ParkingDeskPanel extends JPanel implements Scrollable {
         occupancy.setForeground(MUTED);
         occupancy.setFont(font(13, true));
         head.add(occupancy, BorderLayout.EAST);
-        p.add(head, BorderLayout.NORTH);
+        JPanel top = panel(new BorderLayout(0, 8));
+        top.add(head, BorderLayout.NORTH);
+        top.add(floorMap.tabs);
+        p.add(top, BorderLayout.NORTH);
         JScrollPane scroll = scrollPane(floorMap);
         scroll.setBorder(null);
         scroll.getVerticalScrollBar().setUnitIncrement(35);
         scroll.setPreferredSize(new Dimension(680, 300));
         p.add(scroll);
-        tariffInfo.setFont(font(12, false));
+        tariffInfo.setFont(font(13, true));
         tariffInfo.setForeground(MUTED);
         p.add(tariffInfo, BorderLayout.SOUTH);
         return p;

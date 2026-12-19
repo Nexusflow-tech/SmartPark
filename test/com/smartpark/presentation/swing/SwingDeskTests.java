@@ -30,7 +30,7 @@ public final class SwingDeskTests {
     static ParkingDeskPanel newPanel() {
         clock = ManualClock.at("2026-12-15T09:00:00");
         ParkingService service = TestServices.service(DemoLayouts.standardLot(), new InMemoryParkingSessionRepository(),
-                HourlyTariff.sample(), clock, new SmallestFitStrategy());
+                HourlyTariff.parkingDefault(), clock, new SmallestFitStrategy());
         return new ParkingDeskPanel(service);
     }
 
@@ -44,8 +44,8 @@ public final class SwingDeskTests {
 
     private static int[] bayPixels(ParkingDeskPanel desk) {
         var tile = desk.floorMap.tileFor("1-02");
-        tile.setSize(180, 138);
-        var image = new BufferedImage(180, 138, BufferedImage.TYPE_INT_RGB);
+        tile.setSize(180, 330);
+        var image = new BufferedImage(180, 330, BufferedImage.TYPE_INT_RGB);
         var g = image.createGraphics();
         try {
             tile.printAll(g);
@@ -53,7 +53,7 @@ public final class SwingDeskTests {
             g.dispose();
         }
         // Durum ışığı ve plaka dışındaki araç çizim alanını karşılaştır.
-        return image.getRGB(30, 35, 120, 48, null, 0, 120);
+        return image.getRGB(30, 45, 120, 130, null, 0, 120);
     }
 
     public static void run() {
@@ -61,22 +61,42 @@ public final class SwingDeskTests {
 
         test("araç soldan yaklaşır, yerine döner, geri çıkar ve sağdan ayrılır", () -> {
             for (int x : new int[]{90, 270, 450, 630}) {
-                var in = new ParkingMotion.Route(x, 180, 152, 720, true);
-                var out = new ParkingMotion.Route(x, 180, 152, 720, false);
+                var in = new ParkingMotion.Route(x, 180, 330, 720, true);
+                var out = new ParkingMotion.Route(x, 180, 330, 720, false);
                 isTrue(in.at(0).x() < 0, "soldan giriş");
                 var parked = in.at(in.durationMs());
                 equal((double) x, parked.x(), "yer merkezi");
-                equal((double) ParkingMotion.parkedY(152), parked.y(), "park derinliği");
+                equal((double) ParkingMotion.parkedY(330), parked.y(), "park derinliği");
                 equal(-Math.PI / 2, parked.angle(), "park yönü");
                 equal(parked, out.at(0), "park ve çıkış aynı konumda birleşmeli");
+                double before = in.at(in.driveMs()).x() - in.at(in.driveMs()-1).x();
+                double after = in.at(in.driveMs()+1).x() - in.at(in.driveMs()).x();
+                isTrue(before > 0.05 && Math.abs(before-after) < 0.01, "dönüşte hız sürekliliği");
                 for (int t = 0; t <= ParkingMotion.TURN_MS; t += 15) {
                     var pose = in.at(in.driveMs() + t);
-                    equal(pose, out.at(ParkingMotion.TURN_MS - t), "ters manevra");
+                    var reverse = out.at(t);
+                    isTrue(reverse.x() <= x && reverse.x() >= out.junction(), "geri manevra sınırı");
+                    isTrue(reverse.y() >= parked.y() && reverse.y() <= out.laneY(), "geri dönüş şeridi");
                     isTrue(pose.y() <= in.laneY() && pose.y() >= parked.y(), "şerit sınırı");
                 }
                 equal(out.at(ParkingMotion.TURN_MS), out.at(ParkingMotion.TURN_MS + 100), "vites geçişi");
                 isTrue(out.at(out.durationMs()).x() > 720, "sağdan çıkış");
             }
+        });
+
+        test("ikinci kata giriş ve çıkış doğru katı açar, sekmeler arasında geçiş yapılır", () -> {
+            ParkingDeskPanel p = newPanel();
+            p.entrySize.setSelectedItem(VehicleSize.LARGE);
+            for (String plate : new String[]{"34ABC11", "34ABC22"}) {
+                p.entryPlate.setText(plate);
+                p.onEntry();
+            }
+            equal(FloorMapPanel.OCCUPIED, p.floorMap.tileFor("2-04").getBackground(), "ikinci kat");
+            ((javax.swing.JButton) p.floorMap.tabs.getComponent(0)).doClick();
+            isTrue(p.floorMap.tileFor("1-04") != null, "birinci kat");
+            p.exitPlate.setText("34ABC22");
+            p.onExit();
+            equal(FloorMapPanel.FREE, p.floorMap.tileFor("2-04").getBackground(), "çıkış katı");
         });
 
         test("ekran açılışta boş otoparkı gösterir", () -> {
@@ -92,7 +112,8 @@ public final class SwingDeskTests {
             p.entryButton.doClick();
             isTrue(text(p.message).contains("34ABC123") && text(p.message).contains("Kat 1 / Yer 02"), text(p.message));
             equal(ParkingDeskPanel.OK_COLOR, p.message.getForeground(), "başarı rengi");
-            isTrue(text(p.occupancy).contains("Kat 1 1/4") && text(p.occupancy).contains("Toplam 1/8"), p.occupancy.getText());
+            isTrue(text(p.occupancy).contains("Toplam 1/8"), p.occupancy.getText());
+            equal("Kat 1   1/4", ((javax.swing.JButton) p.floorMap.tabs.getComponent(0)).getText(), "kat sekmesi");
             equal(FloorMapPanel.OCCUPIED, p.floorMap.tileFor("1-02").getBackground(), "1-02 dolu renk");
             equal("8", p.capacity.getText(), "toplam kapasite");
             equal("7", p.available.getText(), "boş yer");
@@ -124,7 +145,7 @@ public final class SwingDeskTests {
             isTrue(text(p.message).contains("Boş yerler:") && text(p.message).contains("yalnızca Büyük"), text(p.message));
         });
 
-        test("çıkış formu: 61 dk sonra 2 saat ve 50.00 TL gösterilir, yer boşalır", () -> {
+        test("çıkış formu: 61 dk sonra 2 saat ve 225.00 TL gösterilir, yer boşalır", () -> {
             ParkingDeskPanel p = newPanel();
             int[] empty = bayPixels(p);
             p.entryPlate.setText("34ABC123");
@@ -134,7 +155,7 @@ public final class SwingDeskTests {
             p.exitPlate.setText("34abc123");
             p.exitButton.doClick();
             String m = text(p.message);
-            isTrue(m.contains("2 saat") && m.contains("50.00 TL"), m);
+            isTrue(m.contains("2 saat") && m.contains("225.00 TL"), m);
             isTrue(text(p.occupancy).contains("Toplam 0/8"), p.occupancy.getText());
             equal(FloorMapPanel.FREE, p.floorMap.tileFor("1-02").getBackground(), "1-02 boş renk");
             equal("8", p.available.getText(), "çıkış sonrası boş yer");

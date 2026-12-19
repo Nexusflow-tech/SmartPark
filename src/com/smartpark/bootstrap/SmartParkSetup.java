@@ -42,7 +42,7 @@ public final class SmartParkSetup {
 
     private ParkingLot layout = DemoLayouts.standardLot();
     private SlotAllocationStrategy strategy = new SmallestFitStrategy();
-    private HourlyTariff tariff = HourlyTariff.sample();
+    private HourlyTariff tariff = HourlyTariff.parkingDefault();
     private LocalDateTime demoStart;   // null: sistem saati
     private Path databaseFile;         // null: bellek içi
 

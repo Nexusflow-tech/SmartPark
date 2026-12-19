@@ -120,7 +120,7 @@ için ayrı "port" paketleri açılmadı.
 | Mikroservisler | Bkz. M7 | Reddedildi |
 | Olay güdümlü (event-driven) | Giriş–çıkış eşzamanlı ve anında cevap bekliyor; dinleyecek ikinci bir sistem yok | Reddedildi |
 
-**Kazanılan:** iş kuralları 94 kontrolün çoğunda ekran ve gerçek saat olmadan test ediliyor; aynı davranış
+**Kazanılan:** iş kuralları 96 kontrolün çoğunda ekran ve gerçek saat olmadan test ediliyor; aynı davranış
 testleri hem bellek hem SQLite deposuyla çalışıyor (`ParkingServiceBehaviorTests`); Swing eklenirken
 `ParkingService`'e yalnızca kat görünümü için `floorStatus()` eklendi, giriş–çıkış kodu değişmedi; SQLite
 eklenirken servis hiç değişmedi.

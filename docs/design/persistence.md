@@ -51,7 +51,7 @@ boş olmaları hata sayılır (aşağıda §6).
 - Yerleşim ve tarife **tek transaction** içinde yazılır (`DELETE` + `INSERT` yerler, `UPSERT` tarife): ya hepsi ya hiçbiri.
 - Servis önce kaydeder, kayıt başarılıysa yeni yerleşimi/tarifeyi kullanmaya başlar. Kayıt başarısız olursa ekrandaki
   yerleşim ve tarife değişmez (`SettingsTests`: "ayar kaydı başarısızsa ...").
-- Dosyada ayar yoksa (yeni dosya), kurulumdaki varsayılanlar yazılır: 2 kat × 4 yer, saatlik 25,00 TL, giriş ücreti yok.
+- Yeni dosyaya 2 kat × 4 yer, 175 TL sabit giriş ücreti ve 25 TL saatlik ücret yazılır. İlk saatin toplamı 200 TL olur. Var olan ayarlar korunur.
 - Dolu bir kat değiştirilemez/silinemez (servis kuralı); bu yüzden aktif bir oturumun yeri yerleşimden kaybolamaz.
   Yine de açılışta her aktif oturumun yeri yerleşimde aranır; yoksa uygulama açılmaz ve sebebi söyler.
 

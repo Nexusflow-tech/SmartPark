@@ -5,7 +5,6 @@ import com.smartpark.application.FloorStatus.SlotStatus;
 import com.smartpark.domain.ParkingSession;
 
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.HashMap;
@@ -25,49 +24,71 @@ final class FloorMapPanel extends JPanel {
     private JPanel target;
     private ParkingSession moving;
     private long started;
+    final JPanel tabs = panel(new GridLayout(1, 0, 6, 0));
+    private List<FloorStatus> floors = List.of();
+    private int selectedFloor;
 
     FloorMapPanel(Consumer<String> onOccupiedSlotClicked) {
         this.onOccupiedSlotClicked = onOccupiedSlotClicked;
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+        setLayout(new BorderLayout());
         setBackground(WHITE);
     }
 
     void show(List<FloorStatus> floors) {
+        this.floors = floors;
+        selectFloor(selectedFloor);
+    }
+
+    void selectFloor(int number) {
         stopMotion();
         removeAll();
         tiles.clear();
-        for (FloorStatus floor : floors) {
-            JPanel group = panel(new BorderLayout(0, 5));
-            group.setBorder(new EmptyBorder(7, 0, 3, 5));
-            JPanel head = panel(new BorderLayout());
-            head.add(label("Kat " + floor.floorNumber(), 16, INK, true), BorderLayout.WEST);
-            head.add(label(floor.occupied() + " / " + floor.capacity() + " dolu", 13, MUTED, true), BorderLayout.EAST);
-            group.add(head, BorderLayout.NORTH);
-            int cols = 4;
-            JPanel row = new JPanel(new GridLayout(0, cols, 0, 0)) {
-                @Override protected void paintChildren(Graphics g) {
-                    super.paintChildren(g);
-                    // Araç kutucuk sınırlarını aşar, bu yüzden tüm sıranın üstüne çizilir.
-                    if (target != null && target.getParent() == this && target.getWidth() > 0) {
-                        Graphics layer = g.create(0, target.getY(), getWidth(), target.getHeight());
-                        ParkingPlan.vehicle(layer, route().at(elapsedMs()), target.getHeight(), moving.vehicle());
-                        layer.dispose();
-                    }
-                }
-            };
-            row.setBackground(new Color(0x354052));
-            for (SlotStatus status : floor.slots()) {
-                JPanel tile = new Tile(status);
-                tiles.put(status.slot().id(), tile);
-                row.add(tile);
-            }
-            while (row.getComponentCount() % cols != 0) row.add(new Tile(null));
-            group.add(row, BorderLayout.CENTER);
-            group.setMaximumSize(new Dimension(Integer.MAX_VALUE, group.getPreferredSize().height + 54));
-            add(group);
+        FloorStatus floor = floors.stream().filter(f -> f.floorNumber() == number)
+                .findFirst().orElse(floors.getFirst());
+        selectedFloor = floor.floorNumber();
+        tabs.removeAll();
+        int page = floors.indexOf(floor) / 4 * 4;
+        if (page > 0) addTab("‹ Önceki", floors.get(page - 1).floorNumber());
+        for (int i = page; i < Math.min(page + 4, floors.size()); i++) {
+            var f = floors.get(i);
+            addTab("Kat " + f.floorNumber() + "   " + f.occupied() + "/" + f.capacity(), f.floorNumber());
         }
+        if (page + 4 < floors.size()) addTab("Sonraki ›", floors.get(page + 4).floorNumber());
+        tabs.revalidate();
+        tabs.repaint();
+        int cols = 4;
+        JPanel row = new JPanel(new GridLayout(0, cols, 0, 0)) {
+            @Override protected void paintChildren(Graphics g) {
+                super.paintChildren(g);
+                // Araç kutucuk sınırlarını aşar, bu yüzden tüm sıranın üstüne çizilir.
+                if (target != null && target.getParent() == this && target.getWidth() > 0) {
+                    Graphics layer = g.create(0, target.getY(), getWidth(), target.getHeight());
+                    ParkingPlan.vehicle(layer, route().at(elapsedMs()), target.getHeight(), moving.vehicle());
+                    layer.dispose();
+                }
+            }
+        };
+        row.setBackground(new Color(0x354052));
+        for (SlotStatus status : floor.slots()) {
+            JPanel tile = new Tile(status);
+            tiles.put(status.slot().id(), tile);
+            row.add(tile);
+        }
+        while (row.getComponentCount() % cols != 0) row.add(new Tile(null));
+        add(row);
         revalidate();
         repaint();
+    }
+
+    private void addTab(String text, int number) {
+        boolean active = selectedFloor == number;
+        JButton tab = button(text, active ? BLUE : BG, active ? WHITE : INK);
+        tab.setBorder(BorderFactory.createEmptyBorder(6, 2, 6, 2));
+        tab.addActionListener(e -> {
+            selectFloor(number);
+            scrollRectToVisible(new Rectangle(0, 0, 1, 1));
+        });
+        tabs.add(tab);
     }
 
     JPanel tileFor(String slotId) {
@@ -76,6 +97,8 @@ final class FloorMapPanel extends JPanel {
 
     /** Kayıt tamamlandıktan sonra yalnızca ekrandaki geçişi oynatır. */
     void animate(ParkingSession session) {
+        int floor = session.slot().floorNumber();
+        if (selectedFloor != floor) selectFloor(floor);
         JPanel bay = tileFor(session.slot().id());
         if (!isShowing() || bay == null) return;
         moving = session;
@@ -94,8 +117,8 @@ final class FloorMapPanel extends JPanel {
                 target.getHeight(), target.getParent().getWidth(), moving.isActive());
     }
 
-    private long elapsedMs() {
-        return (System.nanoTime() - started) / 1_000_000;
+    private double elapsedMs() {
+        return (System.nanoTime() - started) / 1_000_000.0;
     }
 
     private void nextFrame() {
@@ -128,7 +151,7 @@ final class FloorMapPanel extends JPanel {
         Tile(SlotStatus status) {
             this.status = status;
             setOpaque(false);
-            setPreferredSize(new Dimension(144, 138));
+            setPreferredSize(new Dimension(144, 298));
             if (status == null) return;
             setBackground(status.isOccupied() ? OCCUPIED : FREE);
             getAccessibleContext().setAccessibleName(status.slot().describe() + " " + status.plate().orElse("Boş"));

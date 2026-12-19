@@ -6,6 +6,8 @@ import com.smartpark.domain.Vehicle;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
+import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
 import java.util.Random;
 
 import static com.smartpark.presentation.swing.Theme.*;
@@ -56,32 +58,34 @@ final class ParkingPlan {
             a.fillRect(0, road - 4, 13, 3);
             a.fillRect(w - 13, road - 4, 13, 3);
 
-            a.setFont(font(13, true));
+            a.setFont(font(15, true));
             a.drawString(status.slot().id(), 12, 25);
             String caption = moving ? (status.isOccupied() ? "Giriş" : "Çıkış") : status.slot().size().label();
-            a.setFont(font(12, moving));
+            a.setFont(font(14, moving));
             a.drawString(caption, w - 12 - a.getFontMetrics().stringWidth(caption), 25);
             a.setColor(indicator);
-            a.fillOval(13, 32, 8, 8);
+            a.fillOval(13, 34, 9, 9);
             int center = road / 2 + 3;
             if (!moving && status.isOccupied()) {
                 var vehicle = status.activeSession().vehicle();
                 vehicle(a, new ParkingMotion(mid, ParkingMotion.parkedY(h), -Math.PI / 2), h, vehicle);
-                plate(a, mid, road - 11, vehicle.plate());
+                plate(a, mid, road - 17, vehicle.plate());
             } else if (!moving) {
-                a.setFont(font(29, true));
+                a.setFont(font(44, true));
                 a.setColor(new Color(255, 255, 255, 145));
                 centered(a, "P", mid, center + 10);
                 a.setColor(new Color(0x88F6CD));
                 a.setFont(font(13, true));
-                centered(a, "BOŞ", mid, road - 9);
+                centered(a, "BOŞ", mid, road - 19);
             }
         }
         // Her sıra kendi manevra şeridiyle biter.
         a.setColor(new Color(0, 0, 0, 45));
         a.fillRect(0, road, w, ParkingMotion.LANE);
+        a.setColor(new Color(255,255,255,65));
+        a.fillRect(0,h-4,w,2);
         a.setColor(YELLOW);
-        int y = road + ParkingMotion.LANE / 2 - 1;
+        int y = ParkingMotion.laneCenter(h) - 1;
         for (int x = 10; x < mid - 28; x += 31) {
             a.fillRect(x, y, 14, 2);
             a.fillRect(w - x - 14, y, 14, 2);
@@ -93,6 +97,7 @@ final class ParkingPlan {
 
     static void vehicle(Graphics g, ParkingMotion pose, int height, Vehicle vehicle) {
         Graphics2D a = smooth(g);
+        a.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         a.translate(pose.x(), pose.y());
         a.rotate(pose.angle());
         car(a, ParkingMotion.length(height), vehicle.size(), vehicle.plate());
@@ -104,12 +109,12 @@ final class ParkingPlan {
     }
 
     private static void plate(Graphics2D a, int x, int y, String text) {
-        a.setFont(font(13, true));
+        a.setFont(font(15, true));
         int width = a.getFontMetrics().stringWidth(text) + 20;
         a.setColor(WHITE);
-        a.fillRoundRect(x - width/2, y - 9, width, 18, 5, 5);
+        a.fillRoundRect(x - width/2, y - 11, width, 22, 5, 5);
         a.setColor(BLUE);
-        a.fillRoundRect(x - width/2, y - 9, 6, 18, 4, 4);
+        a.fillRoundRect(x - width/2, y - 11, 6, 22, 4, 4);
         a.setColor(INK);
         centered(a, text, x + 2, y + 5);
     }
@@ -127,51 +132,96 @@ final class ParkingPlan {
         a.translate(-60, -28);
         Color body = COLORS[Math.floorMod(plate.hashCode(), COLORS.length)];
         Color edge = body.darker().darker();
-        int back = size == VehicleSize.SMALL ? 14 : 22;
-        int rounding = size == VehicleSize.LARGE ? 14 : 25;
-        a.setColor(new Color(0, 0, 0, 110));
-        a.fillRoundRect(1, 7, 119, 49, rounding, rounding);
-        a.setColor(new Color(0x101723));
-        for (int i : new int[]{14, 89}) {
-            a.fillRoundRect(i, 2, 17, 8, 4, 4);
-            a.fillRoundRect(i, 46, 17, 8, 4, 4);
+        int back = switch (size) { case SMALL -> 10; case STANDARD -> 22; case LARGE -> 14; };
+        Path2D shell = new Path2D.Double();
+        shell.moveTo(4, 10);
+        shell.curveTo(8, 2, 23, 4, 40, 4);
+        shell.lineTo(94, 4);
+        shell.curveTo(116, 5, 119, 10, 119, 28);
+        shell.curveTo(119, 46, 116, 51, 94, 52);
+        shell.lineTo(40, 52);
+        shell.curveTo(23, 52, 8, 54, 4, 46);
+        shell.curveTo(0, 41, 0, 15, 4, 10);
+        shell.closePath();
+        a.setColor(new Color(0,0,0,60));
+        for (int blur = 7; blur >= 1; blur -= 2) {
+            a.fillRoundRect(1-blur/2, 6-blur/2, 118+blur, 48+blur, 20, 20);
         }
-        a.setPaint(new LinearGradientPaint(0, 4, 0, 52, new float[]{0,.15f,.45f,.83f,1},
-                new Color[]{edge,body,body.brighter(),body,edge}));
-        a.fillRoundRect(2, 4, 116, 48, rounding, rounding);
-        a.setColor(body);
-        a.fillRoundRect(76, 0, 7, 56, 6, 6);
-        a.setColor(GLASS);
-        a.fillRoundRect(back, 7, 92 - back, 42, 15, 15);
-        a.setColor(new Color(0x40586D));
-        a.fillPolygon(new int[]{75,86,91,91,75}, new int[]{8,9,15,22,32}, 5);
-        a.fillPolygon(new int[]{back+3,back+13,back+13,back+2}, new int[]{14,10,22,32},4);
-        a.setColor(body);
-        a.fillPolygon(new int[]{back+6,back+3,back+17,back+17}, new int[]{6,6,16,13},4);
-        a.fillPolygon(new int[]{back+6,back+3,back+17,back+17}, new int[]{50,50,40,43},4);
-        a.fillPolygon(new int[]{71,74,88,85}, new int[]{15,16,6,6},4);
-        a.fillPolygon(new int[]{71,74,88,85}, new int[]{41,40,50,50},4);
-        a.fillRect(53, 6, 3, 44);
-        a.setPaint(new GradientPaint(0, 13, body.brighter(), 0, 43, body.darker()));
-        a.fillRoundRect(back+11, 13, 65-back, 30, 10, 10);
-        a.setColor(new Color(255,255,255,130));
-        a.drawLine(95, 13, 109, 16);
-        a.drawLine(95, 43, 109, 40);
+        a.setColor(new Color(0x10151E));
+        for (int i : new int[]{14, 88}) {
+            a.fillRoundRect(i, 2, 17, 52, 4, 4);
+        }
+        a.setPaint(new LinearGradientPaint(0, 4, 0, 52,
+                new float[]{0,.08f,.18f,.43f,.76f,.92f,1},
+                new Color[]{edge,body,body.brighter(),body,body,body.darker(),edge}));
+        a.fill(shell);
+        a.setStroke(new BasicStroke(.8f));
+        a.setColor(edge);
+        a.draw(shell);
+        // Camları gövdeden ayıran koyu fitil ve ışık yansımaları.
+        Path2D glass = new Path2D.Double();
+        glass.moveTo(back + 6, 7);
+        glass.lineTo(78, 7);
+        glass.curveTo(96, 9, 96, 47, 78, 49);
+        glass.lineTo(back + 6, 49);
+        glass.curveTo(back - 3, 48, back - 3, 8, back + 6, 7);
+        glass.closePath();
+        a.setPaint(new GradientPaint(56, 7, new Color(0x496478), 72, 41, GLASS));
+        a.fill(glass);
+        a.setColor(new Color(0x101722));
+        a.draw(glass);
+        Graphics2D shine = (Graphics2D) a.create();
+        shine.clip(glass);
+        shine.setColor(new Color(225,244,255,42));
+        for (int i : new int[]{back, 76, 87}) {
+            shine.fillPolygon(new int[]{i,i+6,i+25,i+19},new int[]{5,5,49,49},4);
+        }
+        shine.dispose();
+        for (int side : new int[]{1,-1}) {
+            Graphics2D b = (Graphics2D) a.create();
+            if (side < 0) { b.translate(0,56); b.scale(1,-1); }
+            b.setColor(body);
+            b.fillPolygon(new int[]{back+3,back+6,back+18,back+12},new int[]{6,6,15,15},4);
+            b.fillPolygon(new int[]{69,74,86,81},new int[]{15,15,6,6},4);
+            b.setColor(GLASS);
+            b.fillRect(53, 6, 3, 9);
+            b.fillRoundRect(75, 0, 7, 8, 4, 4);
+            b.setColor(body);
+            b.fillRoundRect(76, 0, 5, 7, 4, 4);
+            b.setColor(new Color(255,255,255,155));
+            b.drawLine(92, 11, 111, 16);
+            b.drawLine(29, 5, 47, 5);
+            b.drawLine(58, 5, 75, 5);
+            b.setColor(edge);
+            b.drawLine(95, 14, 111, 17);
+            b.setColor(GLASS);
+            b.fillRoundRect(109, 9, 7, 12, 5, 5);
+            b.setColor(new Color(0xE5FCFF));
+            b.fillPolygon(new int[]{110,114,115,112},new int[]{10,13,20,18},4);
+            b.setColor(new Color(0x901024));
+            b.fillRoundRect(4, 9, 6, 13, 4, 4);
+            b.setColor(new Color(0xFF443D));
+            b.fillRoundRect(5, 10, 3, 11, 3, 3);
+            b.dispose();
+        }
+        a.setPaint(new GradientPaint(0, 12, body.brighter(), 0, 43, body.darker()));
+        a.fillRoundRect(back+11, 13, 64-back, 30, 10, 10);
+        a.setColor(new Color(255,255,255,125));
+        a.drawRoundRect(back+12, 14, 62-back, 28, 9, 9);
+        if (size != VehicleSize.SMALL) {
+            a.setPaint(new GradientPaint(49,16,new Color(0x476074),63,38,GLASS));
+            a.fill(new RoundRectangle2D.Double(49, 16, 20, 24, 5, 5));
+        }
         if (size == VehicleSize.LARGE) {
-            a.setColor(edge);
-            a.drawLine(35, 15, 70, 15);
-            a.drawLine(35, 41, 70, 41);
-        }
-        for (int i : new int[]{10,36}) {
             a.setColor(GLASS);
-            a.fillRoundRect(110, i-1, 7, 12, 5, 5);
-            a.setColor(WHITE);
-            a.fillRoundRect(111, i, 5, 10, 4, 4);
-            a.setColor(new Color(0xAE1125));
-            a.fillRoundRect(4, i, 5, 10, 4, 4);
-            a.setColor(new Color(0xFF9073));
-            a.fillRect(4, i+1, 2, 8);
+            a.setStroke(new BasicStroke(1.7f));
+            a.drawLine(22, 11, 74, 11);
+            a.drawLine(22, 45, 74, 45);
         }
+        a.setColor(GLASS);
+        a.fillRoundRect(115,21,4,14,3,3);
+        a.setColor(PAINT);
+        a.fillRect(3,24,2,8);
         a.dispose();
     }
 }

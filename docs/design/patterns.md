@@ -73,7 +73,7 @@ Kalıcı kayıt eklenince uygulamayı kurmanın gerçekten birden fazla seçene�
 |---|---|---|
 | Yerleşim | standart (2 kat) / karşılaştırma (1 kat) | standart |
 | Tahsis | Smallest Fit / First Fit | Smallest Fit |
-| Tarife | örnek tarife | 25.00 TL/saat |
+| Tarife | otopark tarifesi | İlk saat 200 TL, sonraki her başlayan saat 25 TL |
 | Saat | sistem saati / elle ilerleyen demo saati | sistem |
 | Kayıt | bellek / SQLite dosyası | bellek (`fromArgs` ile: `smartpark.db`) |
 

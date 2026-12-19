@@ -65,6 +65,10 @@ public final class SettingsPanelTests {
             equal(ParkingDeskPanel.ERROR_COLOR, p.message.getForeground(), "kırmızı mesaj");
             isTrue(text(p.message).contains("Saatlik ücret bir tutar olmalıdır"), p.message.getText());
             equal(new BigDecimal("30.00"), s.tariff().hourlyRate(), "tarife değişmedi");
+            p.preset.doClick();
+            equal(new BigDecimal("30.00"), s.tariff().hourlyRate(), "kaydetmeden değişmez");
+            p.saveTariff.doClick();
+            equal(HourlyTariff.parkingDefault(), s.tariff(), "otopark tarifesi");
         });
 
         test("dolu kat silinmek istenirse sebep gösterilir", () -> {
@@ -89,13 +93,13 @@ public final class SettingsPanelTests {
             ParkingDeskPanel desk = new ParkingDeskPanel(s);
             s.changeTariff(new BigDecimal("10"), new BigDecimal("25"));
             desk.refresh();
-            isTrue(text(desk.tariffInfo).contains("giriş 10.00 TL + başlayan her saat 25.00 TL"), desk.tariffInfo.getText());
+            isTrue(text(desk.tariffInfo).contains("İlk saat 35.00 TL · Sonraki her başlayan saat 25.00 TL"), desk.tariffInfo.getText());
             desk.entryPlate.setText("34GIR01");
             desk.entryButton.doClick();
             clock.advance(Duration.ofMinutes(61));
             desk.exitPlate.setText("34GIR01");
             desk.exitButton.doClick();
-            isTrue(text(desk.message).contains("giriş 10.00 TL + 2 saat × 25.00 TL  =  60.00 TL"), desk.message.getText());
+            isTrue(text(desk.message).contains("İlk saat 35.00 TL + 1 ek saat × 25.00 TL = 60.00 TL"), desk.message.getText());
         });
     }
 

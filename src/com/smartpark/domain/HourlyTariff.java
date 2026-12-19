@@ -33,9 +33,23 @@ public record HourlyTariff(BigDecimal entryFee, BigDecimal hourlyRate) {
         this(BigDecimal.ZERO, hourlyRate);
     }
 
-    /** Ders demosu için örnek tarife: giriş ücreti yok, başlayan her saat 25,00 TL. */
+    /** Eski kayıtlarla uyum ve düz saatlik tarife testleri için. */
     public static HourlyTariff sample() {
         return new HourlyTariff(new BigDecimal("25.00"));
+    }
+
+    /** İlk saat 200 TL, sonraki her başlayan saat 25 TL. */
+    public static HourlyTariff parkingDefault() {
+        return new HourlyTariff(new BigDecimal("175.00"), new BigDecimal("25.00"));
+    }
+
+    public BigDecimal firstHour() {
+        return entryFee.add(hourlyRate);
+    }
+
+    public String priceSummary() {
+        return "İlk saat " + firstHour().toPlainString() + " TL · Sonraki her başlayan saat "
+                + hourlyRate.toPlainString() + " TL";
     }
 
     /** Ücretlendirilecek saat sayısı. */

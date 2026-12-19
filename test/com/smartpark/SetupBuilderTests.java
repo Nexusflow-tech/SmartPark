@@ -18,6 +18,22 @@ public final class SetupBuilderTests {
     public static void run() {
         System.out.println("SetupBuilderTests");
 
+        test("ilk saat 200 TL, sonraki her başlayan saat 25 TL", () -> {
+            var tariff = SmartParkSetup.fromArgs("--demo").build().service().tariff();
+            for (long seconds : new long[]{0, 3600, 3659, 3660, 7200, 7260}) {
+                String expected = seconds < 3660 ? "200.00" : seconds < 7260 ? "225.00" : "250.00";
+                equal(expected, tariff.feeFor(java.time.Duration.ofSeconds(seconds)).toPlainString(), seconds + " sn");
+            }
+            var db = TempDatabases.newFile();
+            var service = SmartParkSetup.fromArgs("--db=" + db).build().service();
+            equal(tariff, service.tariff(), "ilk kurulum");
+            service.checkIn("34ABC123", VehicleSize.STANDARD);
+            service.changeTariff(java.math.BigDecimal.ZERO, java.math.BigDecimal.TEN);
+            var reopened = SmartParkSetup.fromArgs("--db=" + db).build().service();
+            equal("200.00", reopened.checkOut("34ABC123").fee().toPlainString(), "girişteki ücret");
+            equal("10.00", reopened.tariff().firstHour().toPlainString(), "kayıtlı özel tarife");
+        });
+
         test("varsayılan kurulum: Smallest Fit, sistem saati, bellek içi kayıt", () -> {
             SmartParkApp app = SmartParkSetup.defaults().build();
             equal("Smallest Fit", app.service().allocationStrategy().name(), "strateji");
