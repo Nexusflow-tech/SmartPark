@@ -59,7 +59,7 @@ final class SettingsPanel extends JPanel {
     final JSpinner large = counter();
     final JButton addFloor = button("Yeni Kat Ekle", BLUE, WHITE);
     final JButton updateFloor = button("Seçili Katı Güncelle", INK, WHITE);
-    final JButton removeFloor = button("Seçili Katı Sil", FloorMapPanel.OCCUPIED, RED);
+    final JButton removeFloor = button("Seçili Katı Sil", new Color(0xFFF0F2), RED);
     final JLabel message = new JLabel(" ");
 
     /** @param onChanged başarılı her değişiklikten sonra çağrılır (ana ekranı yenilemek için) */

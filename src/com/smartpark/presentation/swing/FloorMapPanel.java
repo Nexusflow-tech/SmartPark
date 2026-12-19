@@ -16,8 +16,8 @@ import static com.smartpark.presentation.swing.Theme.*;
 
 @SuppressWarnings("serial")
 final class FloorMapPanel extends JPanel {
-    static final Color FREE = new Color(0xECFAF5);
-    static final Color OCCUPIED = new Color(0xFFF0F2);
+    static final Color FREE = new Color(0x62EBBE);
+    static final Color OCCUPIED = new Color(0xFF8883);
     private final Consumer<String> onOccupiedSlotClicked;
     private final Map<String, JPanel> tiles = new HashMap<>();
 
@@ -31,23 +31,23 @@ final class FloorMapPanel extends JPanel {
         removeAll();
         tiles.clear();
         for (FloorStatus floor : floors) {
-            JPanel group = panel(new BorderLayout(0, 9));
-            group.setBorder(new EmptyBorder(13, 0, 4, 5));
+            JPanel group = panel(new BorderLayout(0, 5));
+            group.setBorder(new EmptyBorder(7, 0, 3, 5));
             JPanel head = panel(new BorderLayout());
             head.add(label("Kat " + floor.floorNumber(), 16, INK, true), BorderLayout.WEST);
             head.add(label(floor.occupied() + " / " + floor.capacity() + " dolu", 13, MUTED, true), BorderLayout.EAST);
             group.add(head, BorderLayout.NORTH);
-            int cols = Math.min(4, floor.capacity());
-            JPanel row = panel(new GridLayout(0, cols, 10, 10));
+            int cols = 4;
+            JPanel row = new JPanel(new GridLayout(0, cols, 0, 0));
+            row.setBackground(new Color(0x354052));
             for (SlotStatus status : floor.slots()) {
-                JPanel tile = new Tile(status, floor.capacity() > 8);
+                JPanel tile = new Tile(status);
                 tiles.put(status.slot().id(), tile);
                 row.add(tile);
             }
-            // GridLayout son satırda kalan yerleri de aynı genişlikte tutar.
-            while (row.getComponentCount() % cols != 0) row.add(panel(null));
+            while (row.getComponentCount() % cols != 0) row.add(new Tile(null));
             group.add(row, BorderLayout.CENTER);
-            group.setMaximumSize(new Dimension(Integer.MAX_VALUE, group.getPreferredSize().height + 65));
+            group.setMaximumSize(new Dimension(Integer.MAX_VALUE, group.getPreferredSize().height + 54));
             add(group);
         }
         revalidate();
@@ -61,28 +61,16 @@ final class FloorMapPanel extends JPanel {
     private final class Tile extends JPanel {
         private boolean hover;
 
-        Tile(SlotStatus status, boolean compact) {
-            super(new BorderLayout());
-            boolean busy = status.isOccupied();
+        private final SlotStatus status;
+
+        Tile(SlotStatus status) {
+            this.status = status;
             setOpaque(false);
-            setBackground(busy ? OCCUPIED : FREE);
-            setPreferredSize(new Dimension(142, compact ? 76 : 109));
-            setBorder(new EmptyBorder(7, 11, 8, 11));
-            JPanel top = panel(new BorderLayout());
-            top.add(label(status.slot().id(), 14, INK, true), BorderLayout.WEST);
-            top.add(label(status.slot().size().label(), 12, MUTED, false), BorderLayout.EAST);
-            add(top, BorderLayout.NORTH);
-            Color color = busy ? RED : GREEN;
-            JLabel state = label(status.plate().orElse("Boş"), busy ? 15 : 14, color, true);
-            state.setHorizontalAlignment(SwingConstants.CENTER);
-            state.setIcon(new Glyph(busy ? Symbol.CAR : Symbol.PARK, color, compact ? 19 : 28));
-            if (!compact) {
-                state.setVerticalTextPosition(SwingConstants.BOTTOM);
-                state.setHorizontalTextPosition(SwingConstants.CENTER);
-            }
-            add(state);
-            getAccessibleContext().setAccessibleName(status.slot().describe() + " " + state.getText());
-            if (!busy) return;
+            setPreferredSize(new Dimension(144, 138));
+            if (status == null) return;
+            setBackground(status.isOccupied() ? OCCUPIED : FREE);
+            getAccessibleContext().setAccessibleName(status.slot().describe() + " " + status.plate().orElse("Boş"));
+            if (!status.isOccupied()) return;
             String plate = status.plate().orElseThrow();
             setFocusable(true);
             setToolTipText(plate + "  •  Çıkış için seçin");
@@ -97,24 +85,16 @@ final class FloorMapPanel extends JPanel {
                 @Override public void actionPerformed(ActionEvent e) { onOccupiedSlotClicked.accept(plate); }
             });
             addFocusListener(new FocusAdapter() {
-                @Override public void focusGained(FocusEvent e) { repaint(); }
+                @Override public void focusGained(FocusEvent e) {
+                    scrollRectToVisible(new Rectangle(getSize()));
+                    repaint();
+                }
                 @Override public void focusLost(FocusEvent e) { repaint(); }
             });
         }
 
         @Override protected void paintComponent(Graphics g) {
-            Graphics2D a = smooth(g);
-            a.setColor(getBackground());
-            a.fillRoundRect(1, 1, getWidth()-3, getHeight()-3, 16, 16);
-            if (hover || hasFocus()) {
-                a.setStroke(new BasicStroke(2));
-                a.setColor(RED);
-            } else if (FREE.equals(getBackground())) {
-                a.setStroke(new BasicStroke(1.2f, 0, 0, 10, new float[]{5, 4}, 0));
-                a.setColor(new Color(0x83CEBB));
-            } else a.setColor(new Color(0xF4BAC5));
-            a.drawRoundRect(1, 1, getWidth()-3, getHeight()-3, 16, 16);
-            a.dispose();
+            ParkingPlan.draw(g, getWidth(), getHeight(), status, getBackground(), hover || hasFocus());
         }
     }
 }

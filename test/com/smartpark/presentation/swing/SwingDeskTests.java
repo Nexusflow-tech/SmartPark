@@ -10,7 +10,9 @@ import com.smartpark.infrastructure.InMemoryParkingSessionRepository;
 import com.smartpark.infrastructure.ManualClock;
 
 import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
 import java.time.Duration;
+import java.util.Arrays;
 
 import static com.smartpark.Check.equal;
 import static com.smartpark.Check.isTrue;
@@ -38,6 +40,20 @@ public final class SwingDeskTests {
 
     private static String text(javax.swing.JLabel label) {
         return label.getText().replaceAll("<[^>]+>", "");
+    }
+
+    private static int[] bayPixels(ParkingDeskPanel desk) {
+        var tile = desk.floorMap.tileFor("1-02");
+        tile.setSize(180, 138);
+        var image = new BufferedImage(180, 138, BufferedImage.TYPE_INT_RGB);
+        var g = image.createGraphics();
+        try {
+            tile.printAll(g);
+        } finally {
+            g.dispose();
+        }
+        // Durum ışığı ve plaka dışındaki araç çizim alanını karşılaştır.
+        return image.getRGB(30, 35, 120, 48, null, 0, 120);
     }
 
     public static void run() {
@@ -90,8 +106,10 @@ public final class SwingDeskTests {
 
         test("çıkış formu: 61 dk sonra 2 saat ve 50.00 TL gösterilir, yer boşalır", () -> {
             ParkingDeskPanel p = newPanel();
+            int[] empty = bayPixels(p);
             p.entryPlate.setText("34ABC123");
             p.entryButton.doClick();
+            isTrue(!Arrays.equals(empty, bayPixels(p)), "araç girdiğinde park çizimi değişmeli");
             clock.advance(Duration.ofMinutes(61));
             p.exitPlate.setText("34abc123");
             p.exitButton.doClick();
@@ -101,6 +119,7 @@ public final class SwingDeskTests {
             equal(FloorMapPanel.FREE, p.floorMap.tileFor("1-02").getBackground(), "1-02 boş renk");
             equal("8", p.available.getText(), "çıkış sonrası boş yer");
             equal("%0", p.percent.getText(), "çıkış sonrası oran");
+            isTrue(Arrays.equals(empty, bayPixels(p)), "çıkışta boş park çizimi geri gelmeli");
         });
 
         test("bilinmeyen plaka çıkışı açıklayıcı hata verir", () -> {

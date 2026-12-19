@@ -2,6 +2,8 @@
 
 Software Design and Architecture dönem projesi · Son teslim: **18 Aralık 2026**
 
+**Sunum günü 21 Aralık 2026 Pazartesi.** Demo saati tekrarlanabilirlik için 15 Aralık'tan başlar.
+
 > **Durum (saat kontrolü eklenmiş sürüm):** Konsol çekirdeği, iki tahsis stratejisi, Swing görevli ekranı ve SQLite kalıcı
 > kaydı çalışıyor; katlar, kat başına yer sayıları ve tarife (giriş ücreti dahil) görevli ekranından ayarlanıyor.
 > 93/93 kontrol geçiyor. M10 ölçüldü; mimari belge, ADR ve diyagramlar yazıldı.
@@ -213,10 +215,10 @@ java -cp out com.smartpark.presentation.swing.SwingSnapshot docs/images/swing-de
 
 1. `AllTests` → **93 başarılı, 0 başarısız** (Swing kontrolleri pencere açmadan çalışır).
 2. **Swing, `--demo`** (saat 15.12.2026 09:00):
-   `34ABC123` Standart → *Kat 1 / Yer 02*, kutucuk kırmızıya döner, doluluk 1/8 →
+   `34ABC123` Standart → *Kat 1 / Yer 02*, planda araç ve plaka görünür, doluluk 1/8 →
    aynı plakayı tekrar gir → kırmızı hata mesajı →
    iki Büyük araç gir, üçüncü Büyük araç → "uygun boş yer yok" ve boş yerlerin dökümü →
-   **+1 saat** → `34ABC123` kutucuğuna tıkla, Çıkış Yap → **25.00 TL** →
+   **+1 saat** → plandaki `34ABC123` aracına tıkla, Çıkış Yap → **25.00 TL** →
    **+15 dk** → 09:00'da giren Büyük aracı 75 dk sonra çıkar → 2 saat, **50.00 TL** → doluluk ve kat görünümü güncellenir.
 2b. **Ayarlar** (aynı pencerede, *Kat ve Tarife Ayarları…*):
    giriş ücreti **10**, saatlik **30** → *Tarifeyi Kaydet* → Küçük 10, Standart 15, Büyük 5 → *Yeni Kat Ekle* →

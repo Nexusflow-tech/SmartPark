@@ -1,5 +1,8 @@
 # SmartPark — sunum metni (yaklaşık 12–15 dakika)
 
+**Sunum günü 21 Aralık 2026 Pazartesi.** Ekrandaki 15 Aralık tarihi, ücret hesabını
+her provada aynı koşullarda göstermek için kullanılan sabit demo tarihidir.
+
 Bu metin ezberlemek için değil, sırayı ve söylenecek ana fikri hatırlamak içindir. Her bölümde
 **Söyle** (kendi cümlelerinizle anlatacağınız fikir), **Göster** (açılacak dosya veya ekran) ve süre var.
 
@@ -30,10 +33,11 @@ Performans ve güvenlik bilerek geri planda; tek kullanıcı, tek bilgisayar.
 
 **Göster:** `SmartPark-Sunum.bat` (saat 15.12.2026 09:00'da başlar, kayıt bellekte).
 
-1. `34ABC123` Standart → Kat 1 / Yer 02, kutucuk kırmızı, doluluk 1/8.
+1. `34ABC123` Standart → Kat 1 / Yer 02'de otomobil ve plaka görünür, doluluk 1/8 (%12,5).
+   **Söyle:** "Plandaki araçları aktif park oturumlarından çiziyoruz. Araç çıkınca yer boş görünüyor."
 2. Aynı plakayı tekrar gir → kırmızı mesaj: "zaten otoparkta".
 3. İki Büyük araç, sonra üçüncü Büyük → "uygun boş yer yok" ve boş yerlerin dökümü.
-4. **+1 saat** → dolu kutucuğa tıkla → Çıkış → **25.00 TL**.
+4. **+1 saat** → plandaki `34ABC123` aracına tıkla → Çıkış Yap → **25.00 TL**. Yer tekrar boş görünür.
 5. **+15 dk** → 09:00'da giren Büyük araç 75 dk sonra çıkar → 2 saat, **50.00 TL**.
    **Söyle:** "60 dakika 1 saat, 61 dakika 2 saat; saniyeler sayılmıyor. Bu sınır testlerde ayrıca var."
 6. **Kat ve Tarife Ayarları…** → giriş 10, saatlik 30 → kaydet → 10 Küçük, 15 Standart, 5 Büyük → Yeni Kat Ekle →
