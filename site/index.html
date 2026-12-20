@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071019">
+<title>SmartPark — Akıllı otopark yönetimi</title>
+<link rel="icon" href="assets/logo.svg">
+<link rel="preload" href="assets/manrope.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header>
+ <div class="wrap bar">
+  <a class="brand" href="#home"><img src="assets/logo.svg" alt="">Smart<span>Park</span></a>
+  <nav id="nav">
+   <a href="#home" class="current" data-en="Overview">Genel bakış</a>
+   <a href="#demo" data-en="Simulation">Simülasyon</a>
+   <a href="#architecture" data-en="Architecture">Mimari</a>
+   <a href="#performance" data-en="Performance">Performans</a>
+   <a href="#team" data-en="Team">Ekip</a>
+  </nav>
+  <div class="actions">
+   <button id="lang" aria-label="Switch to English"><i data-icon="globe"></i><span>TR</span><i data-icon="down"></i></button>
+   <a class="github" href="https://github.com/burakgundus/SmartPark" target="_blank" rel="noopener"><i data-icon="github"></i>GitHub<i data-icon="external"></i></a>
+   <button id="menu" aria-expanded="false" aria-controls="nav" aria-label="Menü / Menu"><i data-icon="menu"></i></button>
+  </div>
+ </div>
+</header>
+<main>
+<div class="sky" id="home">
+ <section class="wrap hero">
+  <div class="intro">
+   <div class="over">Software Design &amp; Architecture</div>
+   <h1><span data-en="Smart parking">Akıllı otopark</span><br><em data-en="management.">yönetimi.</em></h1>
+   <p data-en="Find the right space for each vehicle, track occupancy across three floors and calculate parking fees automatically.">Her araç için uygun yeri bul, üç kattaki doluluğu anlık takip et ve park ücretini otomatik hesapla.</p>
+   <div class="ctas">
+    <a class="primary" href="#demo"><i data-icon="play"></i><span data-en="Try the demo">Demoyu dene</span></a>
+    <a class="secondary" href="#architecture"><span data-en="Explore architecture">Mimariyi keşfet</span><i data-icon="arrow"></i></a>
+   </div>
+  </div>
+  <div class="visual"><img src="assets/garage.png" fetchpriority="high" alt="SmartPark"></div>
+ </section>
+ <div class="wrap stats">
+  <div><i data-icon="layers"></i><strong>3</strong><span data-en="Floors">Kat</span></div>
+  <div><i data-icon="park"></i><strong>30</strong><span data-en="Parking spaces">Park yeri</span></div>
+  <div><i data-icon="route"></i><strong>2</strong><span data-en="Allocation strategies">Tahsis stratejisi</span></div>
+  <div><i data-icon="check"></i><strong>106</strong><span data-en="Tests passed">Başarılı test</span></div>
+ </div>
+</div>
+<section class="wrap block" id="demo">
+ <div class="over" data-en="Interactive demo">İnteraktif demo</div>
+ <h2 data-en="Run the garage">Otoparkı sen yönet</h2>
+ <p data-en="Choose a vehicle and watch it park. Advance the clock and select a parked car to see the fee.">Araç seç ve park edişini izle. Saati ilerlet, ücretini görmek için park etmiş bir araca tıkla.</p>
+ <div class="sim">
+  <div class="toolbar"><div class="live"><b></b><span data-en="Simulation">Simülasyon</span></div><div class="time"><i data-icon="clock"></i><strong id="clock">09:00</strong><button id="qtr" data-en="+15 min">+15 dk</button><button id="hour" data-en="+1 hour">+1 saat</button></div><button id="reset"><i data-icon="undo"></i><span data-en="Reset">Sıfırla</span></button></div>
+  <div class="simbody">
+   <form id="entry">
+    <label for="plate" data-en="License plate">Plaka</label>
+    <input id="plate" value="34 ABC 123" autocomplete="off" maxlength="15" placeholder="34 ABC 123">
+    <label for="size" data-en="Vehicle size">Araç boyutu</label>
+    <select id="size"><option data-en="Small" value="0">Küçük</option><option data-en="Standard" value="1" selected>Standart</option><option data-en="Large" value="2">Büyük</option></select>
+    <label for="strategy" data-en="Allocation strategy">Tahsis stratejisi</label>
+    <select id="strategy"><option>Smallest Fit</option><option>First Fit</option></select>
+    <button class="primary"><i data-icon="car"></i><span data-en="Park vehicle">Aracı park et</span></button>
+   </form>
+   <div class="floor">
+    <div id="tabs"></div>
+    <div id="lot"><div class="lane"><span>→</span><span>→</span><span>→</span><span>→</span><span>→</span></div><div id="bays"></div></div>
+    <div class="legend"><span id="occupancy"></span><span id="total"></span></div>
+   </div>
+  </div>
+  <div class="feedback"><div id="notice" role="status"></div><button id="exit" hidden data-en="Check out">Çıkış yap</button></div>
+ </div>
+ <p class="fine" data-en="First hour 200 TL · Each additional started hour 25 TL · Large vehicles +50 TL once. This browser simulation starts with four sample cars and resets on reload.">İlk saat 200 TL · Başlayan her ek saat 25 TL · Büyük araçlara bir kez +50 TL. Tarayıcı simülasyonu dört örnek araçla başlar ve sayfa yenilenince sıfırlanır.</p>
+ <div class="compare">
+  <div><h3 data-en="Which rule fits both cars?">İki araca da yer kalır mı?</h3>
+   <p data-en="A large space comes first, then a small one. A small car arrives before a large one. Compare the two rules.">Sırada önce büyük, sonra küçük bir yer var. Önce küçük, ardından büyük araç geliyor. İki kuralın sonucunu karşılaştır.</p>
+   <button class="secondary" id="race"><i data-icon="play"></i><span data-en="Compare strategies">Stratejileri karşılaştır</span></button>
+  </div><div id="experiment" aria-live="polite"></div>
+ </div>
+</section>
+<section id="architecture" class="band"><div class="wrap block">
+ <div class="over" data-en="Software architecture">Yazılım mimarisi</div>
+ <h2 data-en="Inside SmartPark">SmartPark nasıl çalışıyor?</h2>
+ <p data-en="One attendant runs a layered Java desktop application. Select a layer to follow a check-in through the code.">Tek görevli için katmanlı bir Java masaüstü uygulaması. Araç girişinin kodda nasıl ilerlediğini görmek için bir katman seç.</p>
+ <div class="archgrid"><div id="layers"></div><div id="detail" aria-live="polite"></div></div>
+ <h3 data-en="Design patterns">Tasarım desenleri</h3><div id="patterns"></div>
+</div></section>
+<section class="wrap block" id="performance">
+ <div class="over" data-en="Measured results">Ölçüm sonuçları</div>
+ <h2 data-en="How fast is check-in?">Araç girişi ne kadar hızlı?</h2>
+ <p data-en="We indexed active sessions so SQLite could find parked cars without scanning every past visit.">SQLite’ın park hâlindeki araçları tüm geçmişi taramadan bulabilmesi için aktif oturumları indeksledik.</p>
+ <div class="perf"><div class="chart">
+   <h3 data-en="Check-in p95 · milliseconds">Giriş p95 · milisaniye</h3>
+   <div id="bars"></div>
+   <div class="key"><span data-en="Before indexing">İndeks öncesi</span><span data-en="After indexing">İndeks sonrası</span></div>
+  </div><div class="results">
+   <strong>400</strong><h3 data-en="operations, zero failures">işlem, sıfır hata</h3>
+   <p data-en="In the final 30-space build with 36,500 closed sessions, 95% of entries took at most 16 ms and 95% of exits at most 14.4 ms. Timing excludes drawing and animation.">30 yerlik son sürümde 36.500 geçmiş kayıtla girişlerin %95’i en fazla 16 ms, çıkışların %95’i en fazla 14,4 ms sürdü. Çizim ve animasyon süreleri ölçüme dahil değil.</p>
+   <a href="https://github.com/burakgundus/SmartPark/blob/main/docs/quality/M10-response-time.md" class="more"><span data-en="Read the benchmark report">Ölçüm raporunu incele</span><i data-icon="external"></i></a>
+  </div></div>
+</section>
+<section class="band" id="team"><div class="wrap block">
+ <div class="over" data-en="Project team">Proje ekibi</div>
+ <h2 data-en="Meet the team">SmartPark ekibi</h2>
+ <div class="people"><a href="https://github.com/burakgundus">Burak <i data-icon="github"></i></a><a href="https://github.com/Nexusflow-tech">Yusuf Çayan <i data-icon="github"></i></a></div>
+ <p data-en="The desktop app runs offline with Java 21+, Swing and SQLite. Download the source, extract the ZIP and open SmartPark-Sunum.bat on Windows for a guided demo.">Masaüstü uygulaması Java 21+, Swing ve SQLite ile çevrimdışı çalışır. Windows’ta demoyu açmak için kaynak kodu indir, ZIP dosyasını çıkar ve SmartPark-Sunum.bat dosyasını çalıştır.</p>
+ <div class="ctas"><a class="primary" href="https://github.com/burakgundus/SmartPark/archive/refs/heads/main.zip"><i data-icon="download"></i><span data-en="Download source">Kaynak kodu indir</span></a><a class="secondary" href="assets/SmartPark-Technical-Presentation-EN.pdf" target="_blank" rel="noopener" download><span data-en="Slides (EN)">Sunum (EN)</span><i data-icon="download"></i></a><a class="secondary" href="assets/SmartPark-Technical-Notes-EN-TR.pdf" target="_blank" rel="noopener" download><span data-en="Speaker notes (EN/TR)">Sunum metni (EN/TR)</span><i data-icon="download"></i></a></div>
+</div></section>
+</main>
+<footer class="wrap"><a class="brand" href="#home"><img src="assets/logo.svg" alt="">Smart<span>Park</span></a><span>Software Design &amp; Architecture · 2026</span><a href="#home" class="more"><span data-en="Back to top">Başa dön</span> ↑</a></footer>
+</body></html>
